@@ -58,8 +58,14 @@ export class SeaLife {
 
   spawnJump(now, env) {
     const kind = pick(env.place === 'east' ? ['dolphin', 'dolphin', 'tuna', 'fish', 'fish'] : ['fish', 'fish', 'dolphin', 'tuna']);
-    const depth = rand(0.32, 0.72);
-    const x = rand(0.15, 0.85);
+    // 암초와 겹치지 않는 자리에서 튀어 오름
+    let depth = rand(0.32, 0.72);
+    let x = rand(0.15, 0.85);
+    const reefs = this.reefsFor(env.place);
+    for (let t = 0; t < 12 && reefs.some((r) => Math.abs(r.fx - x) < 0.12 && Math.abs(r.depth - depth) < 0.12); t++) {
+      depth = rand(0.32, 0.72);
+      x = rand(0.15, 0.85);
+    }
     const dir = Math.random() < 0.5 ? 1 : -1;
     const n = kind === 'dolphin' ? 2 + Math.floor(Math.random() * 2) : kind === 'fish' ? 6 + Math.floor(Math.random() * 5) : 1;
     for (let i = 0; i < n; i++) {

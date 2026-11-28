@@ -61,7 +61,7 @@ function seeded(seed) {
 // ---------- 구름 모양 (흰 마스크) ----------
 // cumulus 뭉게구름 · tower 여름 쌘구름 · stratus 흐린 날 층구름 · nimbus 비구름 · mackerel 가을 비늘구름 · cirrus 새털구름
 function makeCloudMask(kind, k) {
-  const sizes = { cumulus: [420, 150], tower: [360, 320], stratus: [700, 160], nimbus: [700, 200], mackerel: [520, 160], cirrus: [600, 110] };
+  const sizes = { cumulus: [420, 150], tower: [360, 320], anvil: [560, 360], stratocu: [760, 170], fractus: [300, 90], alto: [520, 150], stratus: [700, 160], nimbus: [700, 200], mackerel: [520, 160], cirrus: [600, 110] };
   const [w, h] = sizes[kind] || sizes.cumulus;
   const m = document.createElement('canvas');
   m.width = w;
@@ -77,6 +77,42 @@ function makeCloudMask(kind, k) {
     g.fillStyle = rg;
     g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
   };
+  // 또렷한 뭉게 덩어리: 가운데는 진하고 가장자리만 짧게 흐려짐 (콜리플라워 같은 윤곽)
+  const hard = (px, py, pr, a0 = 0.9) => {
+    const rg = g.createRadialGradient(px, py, 0, px, py, pr);
+    rg.addColorStop(0, `rgba(255,255,255,${a0})`);
+    rg.addColorStop(0.72, `rgba(255,255,255,${a0 * 0.85})`);
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg;
+    g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+  };
+  // 납작한 타원 조각 (비늘구름·층적운)
+  const oval = (px, py, rx, ry, a0) => {
+    g.save();
+    g.translate(px, py);
+    g.scale(1, ry / rx);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    rg.addColorStop(0, `rgba(255,255,255,${a0})`);
+    rg.addColorStop(0.6, `rgba(255,255,255,${a0 * 0.7})`);
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg;
+    g.fillRect(-rx, -rx, rx * 2, rx * 2);
+    g.restore();
+  };
+  // 전체를 타원으로 흐리게 (네모 무늬처럼 보이지 않게)
+  const ovalFade = () => {
+    g.save();
+    g.globalCompositeOperation = 'destination-in';
+    g.translate(w / 2, h / 2);
+    g.scale(1, h / w);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
+    rg.addColorStop(0, 'rgba(0,0,0,1)');
+    rg.addColorStop(0.55, 'rgba(0,0,0,0.9)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg;
+    g.fillRect(-w / 2, -w / 2, w, w);
+    g.restore();
+  };
   const flatBottom = (base) => {
     g.globalCompositeOperation = 'destination-out';
     const cut = g.createLinearGradient(0, base - h * 0.02, 0, base + h * 0.1);
@@ -89,15 +125,58 @@ function makeCloudMask(kind, k) {
   if (kind === 'cumulus' || kind === 'tower') {
     const tall = kind === 'tower';
     const base = h * (tall ? 0.85 : 0.72);
+    const tops = [];
     for (let i = 0; i < (tall ? 46 : 34); i++) {
       const u = rnd();
       const hump = Math.sin(u * Math.PI);
       const px = w * (0.12 + 0.76 * u);
       const pr = h * (tall ? 0.08 + 0.14 * hump : 0.12 + 0.2 * hump) * (0.6 + 0.6 * rnd());
       const py = base - pr * 0.5 - (tall ? h * 0.55 * hump * rnd() : pr * 0.9 * rnd() * hump);
-      puff(px, py, pr);
+      hard(px, py, pr);
+      tops.push([px, py, pr]);
+    }
+    // 윗가장자리 작은 혹들: 뭉게뭉게한 윤곽
+    for (const [px, py, pr] of tops) if (rnd() < 0.6) hard(px + (rnd() - 0.5) * pr, py - pr * 0.65, pr * (0.35 + 0.25 * rnd()), 0.85);
+    flatBottom(base);
+  } else if (kind === 'anvil') {
+    // 쌘비구름: 아래는 솟은 기둥, 꼭대기는 넓게 퍼진 모루(여름 오후의 웅장한 구름)
+    const base = h * 0.9;
+    for (let i = 0; i < 44; i++) {
+      const u = rnd();
+      const px = w * (0.32 + 0.36 * u);
+      const pr = h * (0.07 + 0.09 * Math.sin(u * Math.PI)) * (0.7 + 0.6 * rnd());
+      hard(px, base - pr * 0.4 - h * 0.62 * rnd(), pr);
+    }
+    for (let i = 0; i < 40; i++) {
+      const u = rnd();
+      const px = w * (0.06 + 0.88 * u);
+      const pr = h * (0.05 + 0.06 * rnd());
+      puff(px, h * (0.16 + 0.08 * rnd()) + Math.abs(u - 0.5) * h * 0.06, pr, 0.5);
     }
     flatBottom(base);
+  } else if (kind === 'stratocu') {
+    // 층적운: 둥근 덩어리가 두세 줄 두루마리처럼 이어진 띠 (구름 사이로 하늘이 조금씩)
+    for (let row = 0; row < 3; row++) {
+      const y = h * (0.35 + row * 0.18);
+      for (let i = 0; i < 16; i++) {
+        const px = w * (0.04 + i * 0.062 + (rnd() - 0.5) * 0.02 + (row % 2) * 0.03);
+        oval(px, y + (rnd() - 0.5) * h * 0.06, w * (0.05 + 0.025 * rnd()), h * (0.12 + 0.06 * rnd()), 0.6);
+      }
+    }
+  } else if (kind === 'fractus') {
+    // 조각구름: 비구름 아래로 빠르게 흘러가는 찢긴 작은 조각
+    for (let i = 0; i < 16; i++) {
+      const px = w * (0.15 + 0.7 * rnd());
+      puff(px, h * (0.35 + 0.35 * rnd()), h * (0.12 + 0.18 * rnd()), 0.4);
+    }
+  } else if (kind === 'alto') {
+    // 고적운: 하늘 중간쯤 몽글몽글한 양떼 무리
+    for (let i = 0; i < 26; i++) {
+      const px = w * (0.1 + 0.8 * rnd());
+      const py = h * (0.3 + 0.4 * rnd());
+      oval(px, py, w * (0.035 + 0.02 * rnd()), h * (0.09 + 0.05 * rnd()), 0.55);
+    }
+    ovalFade();
   } else if (kind === 'stratus' || kind === 'nimbus') {
     // 하늘을 넓게 덮는 낮고 평평한 층, 아래로 갈수록 짙음
     const dark = kind === 'nimbus';
@@ -118,16 +197,19 @@ function makeCloudMask(kind, k) {
       }
     }
   } else if (kind === 'mackerel') {
-    // 가을 비늘구름: 작은 조각이 줄지어 늘어섬
-    for (let row = 0; row < 5; row++) {
-      const y = h * (0.25 + row * 0.12);
-      for (let i = 0; i < 14; i++) {
-        const px = w * (0.08 + i * 0.062 + (row % 2) * 0.03 + (rnd() - 0.5) * 0.03);
-        // 서로 살짝 이어진 부드러운 조각
-        puff(px, y + (rnd() - 0.5) * h * 0.05, h * (0.09 + 0.05 * rnd()), 0.32);
-        puff(px + w * 0.02, y + h * 0.02, h * 0.07, 0.2);
+    // 가을 비늘구름: 납작한 작은 조각이 물결처럼 줄지어, 가운데는 진하고 바깥으로 갈수록 성기게
+    for (let row = 0; row < 6; row++) {
+      const y = h * (0.2 + row * 0.11);
+      const wob = (rnd() - 0.5) * 0.06;
+      for (let i = 0; i < 16; i++) {
+        const u = i / 15;
+        const px = w * (0.06 + u * 0.88 + (row % 2) * 0.025 + (rnd() - 0.5) * 0.02);
+        const py = y + Math.sin(u * 6 + row) * h * 0.03 + wob * h;
+        if (rnd() < 0.15) continue; // 군데군데 빈 곳
+        oval(px, py, w * (0.022 + 0.014 * rnd()), h * (0.045 + 0.02 * rnd()), 0.55);
       }
     }
+    ovalFade();
   } else {
     // 새털구름: 높은 하늘에 가늘게 흩날림
     for (let i = 0; i < 10; i++) {
@@ -169,18 +251,39 @@ function cloudPlan(sky, pty, month) {
   const add = (kind, n, y0, y1, w0, w1) => {
     for (let i = 0; i < n; i++) list.push({ kind, y: y0 + (y1 - y0) * ((i * 0.618) % 1), w: w0 + (w1 - w0) * ((i * 0.37) % 1) });
   };
+  const snow = [3, 7].includes(pty);
   if (pty) {
-    add('nimbus', 3, 0.15, 0.55, 0.9, 1.2);
+    // 비·눈: 낮고 짙은 비구름 + 그 아래로 빨리 흐르는 조각구름 (눈은 옅고 포근한 회색)
+    add('nimbus', snow ? 2 : 3, 0.15, 0.55, 0.9, 1.2);
     add('stratus', 2, 0.05, 0.3, 0.9, 1.1);
+    add('fractus', snow ? 2 : 4, 0.45, 0.8, 0.18, 0.3);
   } else if (sky >= 4) {
-    add('stratus', 4, 0.05, 0.6, 0.8, 1.1);
-    add('cumulus', 2, 0.4, 0.7, 0.2, 0.3);
+    // 흐림: 겹겹이 낮은 층운과 두루마리 층적운, 가끔 틈 사이로 빛
+    add('stratus', 3, 0.05, 0.5, 0.8, 1.1);
+    add('stratocu', 2, 0.35, 0.7, 0.8, 1.05);
+    add('cumulus', 1, 0.5, 0.7, 0.2, 0.3);
   } else if (sky === 3) {
-    if (season === 'summer') add('tower', 3, 0.45, 0.75, 0.22, 0.32);
-    add('cumulus', 5, 0.15, 0.7, 0.14, 0.28);
-    if (season === 'autumn') add('mackerel', 2, 0.1, 0.35, 0.35, 0.5);
-    else add('cirrus', 1, 0.08, 0.2, 0.4, 0.5);
+    // 구름많음: 계절마다 다른 표정
+    if (season === 'summer') {
+      add('anvil', 1, 0.62, 0.62, 0.5, 0.5); // 멀리 웅장한 쌘비구름
+      add('tower', 1, 0.7, 0.7, 0.42, 0.42); // 수평선 위 크게 솟은 주인공 구름
+      add('tower', 2, 0.45, 0.75, 0.22, 0.32);
+      add('cumulus', 4, 0.15, 0.7, 0.14, 0.28);
+    } else if (season === 'autumn') {
+      add('mackerel', 2, 0.1, 0.35, 0.35, 0.5);
+      add('alto', 2, 0.2, 0.45, 0.3, 0.42);
+      add('cumulus', 3, 0.4, 0.7, 0.14, 0.24);
+    } else if (season === 'winter') {
+      add('stratocu', 2, 0.3, 0.6, 0.7, 0.95);
+      add('cumulus', 2, 0.45, 0.7, 0.14, 0.22);
+      add('cirrus', 1, 0.08, 0.2, 0.4, 0.5);
+    } else {
+      add('cumulus', 5, 0.15, 0.7, 0.14, 0.28);
+      add('alto', 1, 0.15, 0.35, 0.3, 0.4);
+      add('cirrus', 1, 0.08, 0.2, 0.4, 0.5);
+    }
   } else {
+    // 맑음: 가볍게 몇 조각
     if (season === 'summer') add('cumulus', 3, 0.5, 0.75, 0.1, 0.16);
     else if (season === 'autumn') add('mackerel', 1, 0.1, 0.3, 0.35, 0.45);
     else if (season === 'winter') add('cirrus', 2, 0.08, 0.35, 0.35, 0.5);
@@ -636,7 +739,7 @@ export class Scene {
       const dir = this.windDir();
       // 화면을 건너는 데 걸리는 초: 불멍처럼 아주 천천히 (7~12분), 바람이 세면 조금 빨라짐
       const windK = 1 + clamp(((wx && wx.wind) || 0) / 12) * 0.6;
-      const period = ((560 / (0.6 + c.v * 120)) * (1.25 - c.y * 0.6)) / windK;
+      const period = ((560 / (0.6 + c.v * 120)) * (1.25 - c.y * 0.6)) / windK / (c.kind === 'fractus' ? 2.2 : 1); // 비구름 아래 조각구름은 더 빨리
       const life = (((nowMs / 1000) / period + c.x) % 1 + 1) % 1; // 0→1 한 번 건너기
       const cx = dir > 0 ? (-0.25 + life * 1.5) * W : (1.25 - life * 1.5) * W;
       // 흘러가며 조금씩 부풀었다 작아지고, 끝 무렵에는 흩어지며 사라짐
@@ -644,13 +747,17 @@ export class Scene {
       const fade = clamp(life / 0.12) * clamp((1 - life) / 0.2);
       const cy = (c.y + 0.02 * Math.sin(nowMs / 60000 + c.k)) * horizonY;
       const cw = c.w * W * cloudScale * 1.6 * grow;
-      const img = this.cloudSprite(c, cloudTop, cloudUnder);
+      // 해 방향: 해가 낮으면 옆에서, 높으면 위에서 비춤. 가장자리 빛은 낮엔 흰빛, 해 질 녘엔 노을빛, 밤엔 달빛처럼 옅은 푸른빛
+      const side = e < 25 ? (sun.x < cx - cw * 0.3 ? -1 : sun.x > cx + cw * 0.3 ? 1 : 0) : 0;
+      const rimCol = light < 0.25 ? [150, 165, 200] : mix([255, 252, 245], [255, 170, 110], Math.min(1, 0.9 * wk + 0.4 * warm));
+      const img = this.cloudSprite(c, cloudTop, cloudUnder, side, rimCol);
       const ch = cw * (img.height / img.width) * (0.9 + 0.15 * (grow - 0.75));
-      const heavy = c.kind === 'stratus' || c.kind === 'nimbus';
-      ctx.globalAlpha = (heavy ? 0.85 : c.kind === 'cirrus' ? 0.55 : 0.6 + 0.3 * light) * fade;
+      const heavy = c.kind === 'stratus' || c.kind === 'nimbus' || c.kind === 'stratocu';
+      ctx.globalAlpha = (heavy ? 0.85 : c.kind === 'cirrus' ? 0.55 : c.kind === 'anvil' ? 0.9 : 0.62 + 0.3 * light) * fade;
       ctx.drawImage(img, cx - cw / 2, cy - ch * 0.6, cw, ch);
       ctx.globalAlpha = 1;
     }
+    this.drawSunRays(ctx, sun, e, cover, horizonY, nowMs);
 
     // 해
     const sunR = sun.r;
@@ -1362,6 +1469,20 @@ export class Scene {
     };
     // 오래된 파도부터 (젖은 자국 → 물)
     sw.waves = sw.waves.filter((w) => (nowMs - w.t0) / w.dur < 2.2);
+    // 정동진 해안 바위: 바위 안·아래로는 물이 새어 들지 않게 바위 오른쪽만 칠함
+    const rz = this.rockZone();
+    const rockX = rz ? rz.rk * 0.9 : 0;
+    ctx.save();
+    if (rz) {
+      ctx.beginPath();
+      ctx.moveTo(rz.rk * 0.62, shoreY - 12);
+      ctx.lineTo(rz.rk * 0.95, shoreY + rz.rk * 0.15);
+      ctx.lineTo(rz.rk * 0.9, H + 10);
+      ctx.lineTo(W + 20, H + 10);
+      ctx.lineTo(W + 20, shoreY - 12);
+      ctx.closePath();
+      ctx.clip();
+    }
     for (const w of sw.waves) {
       const p = (nowMs - w.t0) / w.dur;
       // 밀려옴(0~0.38) → 빠짐(0.38~0.78)
@@ -1443,6 +1564,36 @@ export class Scene {
         ctx.beginPath();
         ctx.arc(f.x + (f.g ? f.ox : 0), y, f.s, 0, Math.PI * 2);
         ctx.fill();
+      }
+    }
+    ctx.restore();
+    // 바위에 부딪힌 파도: 바위 앞에서 하얀 물보라로 부서짐 (큰 파도일수록 높이)
+    if (rz) {
+      for (const w of sw.waves) {
+        const p = (nowMs - w.t0) / w.dur;
+        if (!w.rockHit && p > 0.18 && p < 0.38) w.rockHit = nowMs;
+        if (!w.rockHit) continue;
+        const a = (nowMs - w.rockHit) / 1400;
+        if (a > 1) continue;
+        const cy = edge(rockX) + R * w.amp * 0.45;
+        const hgt = rz.rk * (0.35 + 0.45 * w.amp);
+        const dim2 = 0.45 + 0.55 * bright;
+        // 부서진 거품 덩어리
+        ctx.fillStyle = `rgba(255,255,255,${(0.75 * (1 - a) * dim2).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(rockX + 6, cy, 14 + a * 18, 4 + a * 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 솟구쳤다 떨어지는 물방울
+        for (let n = 0; n < 26; n++) {
+          const vx = ((n * 53) % 17) / 17;
+          const vy = 0.55 + ((n * 31) % 13) / 26;
+          const px2 = rockX - 4 + vx * 30 * a + (n % 4) * 3; // 바위 면을 타고 솟음
+          const py2 = cy - hgt * vy * Math.sin(Math.min(1, a * 1.6) * Math.PI * 0.62) + a * a * hgt * 0.5;
+          ctx.fillStyle = `rgba(255,255,255,${(0.85 * (1 - a) * dim2).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px2, py2, Math.max(1, 3.2 * (1 - a * 0.6) * (0.6 + vx * 0.6)), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
   }
@@ -2640,32 +2791,104 @@ export class Scene {
   }
 
   // 부드러운 붓터치 구름: 모양(흰 마스크)은 한 번만, 색은 바뀔 때만 다시 입힘
-  cloudSprite(c, top, under) {
+  // 수채화 구름 칠하기: 위→아래 색 번짐, 해 쪽 가장자리에 빛, 아랫면에 물감이 고인 듯한 짙은 띠, 종이 결
+  // side: 해가 왼쪽(-1)·위(0)·오른쪽(1). rim: 가장자리 빛 색
+  cloudSprite(c, top, under, side = 0, rim = [255, 255, 255]) {
     if (!c.mask) {
       const m = makeCloudMask(c.kind || 'cumulus', c.k);
       c.mask = m;
       c.tints = new Map();
     }
     const q = (v) => v.map((x) => Math.round(x / 12) * 12).join(',');
-    const key = q(top) + '|' + q(under);
+    const key = q(top) + '|' + q(under) + '|' + side + '|' + q(rim);
     let img = c.tints.get(key);
     if (!img) {
+      const W0 = c.mask.width;
+      const H0 = c.mask.height;
       img = document.createElement('canvas');
-      img.width = c.mask.width;
-      img.height = c.mask.height;
+      img.width = W0;
+      img.height = H0;
       const g = img.getContext('2d');
+      // ① 바탕: 위는 밝게, 아래로 갈수록 그늘색
       g.drawImage(c.mask, 0, 0);
       g.globalCompositeOperation = 'source-in';
-      const vg = g.createLinearGradient(0, 0, 0, img.height * 0.75);
+      const vg = g.createLinearGradient(0, 0, 0, H0 * 0.8);
       vg.addColorStop(0, rgb(top));
       vg.addColorStop(0.55, rgb(mix(top, under, 0.5)));
       vg.addColorStop(1, rgb(under));
       g.fillStyle = vg;
-      g.fillRect(0, 0, img.width, img.height);
+      g.fillRect(0, 0, W0, H0);
+      // ② 아랫면에 물감이 고인 듯한 짙은 띠 (수채화 특유의 가장자리 진함)
+      g.globalCompositeOperation = 'source-atop';
+      const pool = g.createLinearGradient(0, H0 * 0.55, 0, H0);
+      pool.addColorStop(0, 'rgba(40,30,60,0)');
+      pool.addColorStop(1, 'rgba(40,30,60,0.16)');
+      g.fillStyle = pool;
+      g.fillRect(0, 0, W0, H0);
+      // ③ 해 쪽 가장자리 빛: 구름 모양에서 해 쪽으로 살짝 밀린 모양을 빼면 해를 향한 테두리만 남음
+      const L = Math.max(4, H0 * 0.07);
+      const hl = document.createElement('canvas');
+      hl.width = W0;
+      hl.height = H0;
+      const h2 = hl.getContext('2d');
+      h2.drawImage(c.mask, 0, 0);
+      h2.globalCompositeOperation = 'destination-out';
+      h2.drawImage(c.mask, -side * L * 0.9, L * 0.75);
+      h2.globalCompositeOperation = 'source-in';
+      h2.fillStyle = rgb(rim);
+      h2.fillRect(0, 0, W0, H0);
+      g.globalCompositeOperation = 'source-atop';
+      g.globalAlpha = 0.85;
+      g.filter = 'blur(2px)'; // 한 번만 그려 저장하므로 느리지 않음
+      g.drawImage(hl, 0, 0);
+      g.filter = 'none';
+      g.globalAlpha = 1;
+      // ④ 종이 결 (물감 알갱이)
+      g.globalCompositeOperation = 'source-atop';
+      g.globalAlpha = 0.07;
+      g.fillStyle = this.grainPattern();
+      g.fillRect(0, 0, W0, H0);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'source-over';
       if (c.tints.size > 24) c.tints.clear();
       c.tints.set(key, img);
     }
     return img;
+  }
+
+  // 빛내림: 해가 구름 사이로 비칠 때 부채꼴로 퍼지는 빛줄기 (아주 은은하게 숨 쉬듯)
+  drawSunRays(ctx, sun, e, cover, horizonY, nowMs) {
+    const k = clamp((e + 3) / 5) * (1 - clamp((e - 30) / 15)) * clamp((cover - 0.2) / 0.2) * (1 - clamp((cover - 0.85) / 0.1));
+    if (k < 0.02 || sun.x < -this.W * 0.3 || sun.x > this.W * 1.3) return;
+    const low = clamp(1 - e / 12);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, this.W, horizonY);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    const len = horizonY * 1.4;
+    for (let i = 0; i < 9; i++) {
+      const base = Math.PI * (0.18 + 0.64 * (i / 8)); // 아래쪽 반원으로 퍼짐
+      const ang = base + Math.sin(nowMs / 9000 + i * 1.7) * 0.03;
+      const wdt = 0.035 + 0.025 * ((i * 37) % 5) / 5;
+      const breath = 0.55 + 0.45 * Math.sin(nowMs / (5200 + i * 700) + i * 2.1);
+      const a = k * breath * (0.1 + 0.07 * low);
+      const x1 = sun.x + Math.cos(ang - wdt) * len;
+      const y1 = sun.y + Math.sin(ang - wdt) * len;
+      const x2 = sun.x + Math.cos(ang + wdt) * len;
+      const y2 = sun.y + Math.sin(ang + wdt) * len;
+      const g = ctx.createLinearGradient(sun.x, sun.y, (x1 + x2) / 2, (y1 + y2) / 2);
+      g.addColorStop(0, `rgba(255,${Math.round(235 - 50 * low)},${Math.round(190 - 90 * low)},${a.toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255,220,170,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(sun.x, sun.y);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   grainPattern() {
