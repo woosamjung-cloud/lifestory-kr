@@ -45,7 +45,7 @@ export class SeaLife {
     }
     // 거리: 0 수평선 ~ 1 해변. 큰 배는 멀리, 수상스키는 가까이
     // 알아볼 수 있는 크기로만: 너무 먼 수평선 끝에는 띄우지 않음 (밤 고깃배는 불빛이라 멀어도 알아봄)
-    const depth = { cruise: rand(0.07, 0.14), fishing: env.night ? rand(0.06, 0.3) : rand(0.2, 0.4), yacht: rand(0.5, 0.64), ski: rand(0.4, 0.6) }[kind];
+    const depth = { cruise: rand(0.07, 0.14), fishing: env.night ? rand(0.06, 0.3) : rand(0.2, 0.4), yacht: rand(0.5, 0.64), ski: rand(0.56, 0.68) }[kind]; // 수상스키도 가까이 크게
     const dir = Math.random() < 0.5 ? 1 : -1;
     // 화면을 건너는 데 걸리는 시간: 멀수록 느려 보임 (불멍처럼 천천히)
     const cross = { cruise: rand(150, 220), fishing: rand(90, 150), yacht: rand(110, 170), ski: rand(28, 40) }[kind] * 1000;
@@ -110,9 +110,9 @@ export class SeaLife {
       }
       const x = (s.dir > 0 ? -0.15 * W + u * 1.3 * W : 1.15 * W - u * 1.3 * W) - (env.shift || 0) * (0.4 + s.depth);
       const y = yOf(s.depth);
-      const sc = unit * Math.max(s.kind === 'cruise' ? 1.15 : 1.8, 0.7 + s.depth * 4);
+      const sc = unit * Math.max(s.kind === 'cruise' ? 1.15 : 1.8, 0.7 + s.depth * 4) * (s.kind === 'ski' ? 1.3 : 1);
       const fade = clamp(u / 0.06) * clamp((1 - u) / 0.06); // 화면 끝에서 서서히 나타나고 사라짐
-      const half = { cruise: [15, 16], fishing: [5.6, 7.2], yacht: [7.6, 9.9], ski: [3, 4] }[s.kind];
+      const half = { cruise: [15, 16], fishing: [5.6, 7.2], yacht: [7.6, 9.9], ski: [5.3, 5.9] }[s.kind];
       const [x0, x1] = s.dir > 0 ? [x - half[0] * sc, x + half[1] * sc] : [x - half[1] * sc, x + half[0] * sc];
       if (fade > 0.5) targets.push({ x0, x1, y, h: sc * 4, kind: s.kind, ship: s });
       items.push({ depth: s.depth, draw: () => {
@@ -205,7 +205,7 @@ export class SeaLife {
     this.drawWake(ctx, s, k, env, now);
     ctx.translate(0, bob);
     // 작은 배일수록 앞뒤로 더 까딱 (파도를 타는 느낌)
-    const pitch = Math.sin(now / 1300 + s.seed * 2) * (s.kind === 'cruise' ? 0.006 : s.kind === 'yacht' ? 0 : s.kind === 'ski' ? 0.03 : 0.045);
+    const pitch = Math.sin(now / 1300 + s.seed * 2) * (s.kind === 'cruise' ? 0.006 : s.kind === 'yacht' ? 0 : s.kind === 'ski' ? 0.012 : 0.045);
     ctx.rotate(pitch);
     const hull = night ? '#14161f' : '#2d3344';
     const white = night ? '#262a36' : '#f4f2ee';
@@ -463,50 +463,194 @@ export class SeaLife {
         lamp(9.2 * k, deckY - 0.4 * k, Math.max(0.5, k * 0.2), 'rgba(120,255,160,0.9)');
       }
     } else if (s.kind === 'ski') {
-      // 수상스키: 빠른 모터보트 + 하얀 물보라 꼬리 + 줄에 매달린 사람
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      for (let i = 0; i < 6; i++) {
-        const wx2 = -3 * k - i * 2.4 * k;
+      // 수상스키: 날렵한 스피드보트(흰 선체·빨강/남색 줄무늬·앞유리·운전자·스키 기둥·선외기) +
+      // 살짝 처진 견인줄 + 구명조끼 입고 무릎 굽혀 뒤로 기댄 스키어 + 스키 뒤로 솟는 물보라 꼬리
+      const bob = Math.sin(now / 260 + s.seed) * 0.12 * k;
+      // --- 보트 뒤 하얀 항적 ---
+      for (let i = 0; i < 9; i++) {
+        const u = i / 8;
+        const wx2 = -4.6 * k - u * 9 * k;
+        ctx.fillStyle = `rgba(255,255,255,${(0.75 * (1 - u * 0.8)).toFixed(3)})`;
         ctx.beginPath();
-        ctx.ellipse(wx2, -0.2 * k, 1.6 * k + i * 0.3 * k, 0.45 * k, 0, 0, TAU);
+        ctx.ellipse(wx2, 0.1 * k + u * 0.3 * k, (1.1 + u * 1.4) * k, (0.32 + u * 0.18) * k, 0, 0, TAU);
         ctx.fill();
       }
-      ctx.fillStyle = '#e9e5de';
+      // 선외기 물보라 (뒤에서 퐁퐁)
+      for (let i = 0; i < 6; i++) {
+        const a = ((now / 340 + i / 6 + s.seed) % 1);
+        ctx.fillStyle = `rgba(255,255,255,${(0.8 * (1 - a)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(-5 * k - a * 1.6 * k, -Math.sin(a * Math.PI) * 1.2 * k, Math.max(0.5, k * (0.28 - a * 0.12)), 0, TAU);
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.translate(0, bob);
+      // --- 선체: 들린 뱃머리, 뒤는 각진 트랜섬 ---
+      const hull = () => {
+        ctx.beginPath();
+        ctx.moveTo(-4.6 * k, -1.7 * k);
+        ctx.lineTo(3.6 * k, -1.7 * k);
+        ctx.quadraticCurveTo(5.4 * k, -1.8 * k, 5.9 * k, -2.4 * k);
+        ctx.quadraticCurveTo(4.6 * k, -0.2 * k, 2.6 * k, 0);
+        ctx.lineTo(-4.3 * k, 0);
+        ctx.closePath();
+      };
+      const hg = ctx.createLinearGradient(0, -1.8 * k, 0, 0);
+      hg.addColorStop(0, '#ffffff');
+      hg.addColorStop(1, '#d9dee4');
+      ctx.fillStyle = hg;
+      hull();
+      ctx.fill();
+      ctx.save();
+      hull();
+      ctx.clip();
+      ctx.fillStyle = '#c8453e';
+      ctx.beginPath(); // 빨강 줄무늬 (앞으로 갈수록 가늘게)
+      ctx.moveTo(-4.6 * k, -1.15 * k);
+      ctx.lineTo(4.8 * k, -1.55 * k);
+      ctx.lineTo(4.8 * k, -1.35 * k);
+      ctx.lineTo(-4.6 * k, -0.75 * k);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#1f3a63';
+      ctx.beginPath(); // 남색 줄무늬
+      ctx.moveTo(-4.6 * k, -0.65 * k);
+      ctx.lineTo(4.4 * k, -1.25 * k);
+      ctx.lineTo(4.4 * k, -1.12 * k);
+      ctx.lineTo(-4.6 * k, -0.45 * k);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(40,50,70,0.4)';
+      ctx.lineWidth = Math.max(0.5, k * 0.08);
+      hull();
+      ctx.stroke();
+      // 은색 난간
+      ctx.strokeStyle = '#b8bec6';
+      ctx.lineWidth = Math.max(0.5, k * 0.1);
       ctx.beginPath();
-      ctx.moveTo(-3 * k, -0.5 * k);
-      ctx.lineTo(2.5 * k, -0.5 * k);
-      ctx.lineTo(4 * k, -1.7 * k);
-      ctx.lineTo(-3 * k, -1.7 * k);
+      ctx.moveTo(-4.2 * k, -2.1 * k);
+      ctx.lineTo(3.4 * k, -2.1 * k);
+      ctx.stroke();
+      // 운전자 (모자) + 앞유리
+      ctx.fillStyle = '#f2c9a6';
+      ctx.beginPath();
+      ctx.arc(0.2 * k, -2.9 * k, 0.48 * k, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#1f3a63';
+      ctx.beginPath();
+      ctx.arc(0.2 * k, -3.05 * k, 0.5 * k, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(0.2 * k, -3.12 * k, 0.75 * k, 0.16 * k); // 모자 챙
+      ctx.fillStyle = '#e46f86';
+      ctx.fillRect(-0.3 * k, -2.5 * k, 1 * k, 0.8 * k); // 몸
+      const wg = ctx.createLinearGradient(1.2 * k, -3.2 * k, 2.6 * k, -1.7 * k);
+      wg.addColorStop(0, 'rgba(160,200,230,0.9)');
+      wg.addColorStop(1, 'rgba(70,110,150,0.85)');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.moveTo(1.2 * k, -1.75 * k);
+      ctx.lineTo(1.7 * k, -3.0 * k);
+      ctx.lineTo(2.1 * k, -3.0 * k);
+      ctx.lineTo(2.9 * k, -1.75 * k);
+      ctx.closePath();
+      ctx.fill();
+      // 스키 기둥(견인줄 거는 곳)
+      ctx.strokeStyle = '#8c9099';
+      ctx.lineWidth = Math.max(0.6, k * 0.16);
+      ctx.beginPath();
+      ctx.moveTo(-1.6 * k, -1.7 * k);
+      ctx.lineTo(-1.6 * k, -3.3 * k);
+      ctx.stroke();
+      // 선외기
+      ctx.fillStyle = '#2b2b33';
+      ctx.beginPath();
+      ctx.moveTo(-4.4 * k, -2.5 * k);
+      ctx.lineTo(-5.3 * k, -2.5 * k);
+      ctx.lineTo(-5.2 * k, -0.3 * k);
+      ctx.lineTo(-4.6 * k, -0.3 * k);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#c8453e';
-      ctx.fillRect(-2.6 * k, -1.3 * k, 5 * k, 0.35 * k);
-      ctx.fillStyle = '#2b2b33';
-      ctx.fillRect(-1 * k, -2.6 * k, 1.2 * k, 1 * k);
-      // 줄과 스키 타는 사람
-      const sx = -15 * k;
-      const lean = Math.sin(now / 400 + s.seed) * 0.6 * k;
-      ctx.strokeStyle = 'rgba(60,60,70,0.7)';
-      ctx.lineWidth = Math.max(0.4, k * 0.1);
+      ctx.fillRect(-5.3 * k, -2.5 * k, 0.9 * k, 0.35 * k);
+      ctx.restore();
+      // --- 견인줄 (살짝 처짐, 출렁) ---
+      const sx = -17 * k; // 스키어 자리
+      const lean = Math.sin(now / 520 + s.seed) * 0.35;
+      const hx = sx + 1.6 * k;
+      const hy = -2.9 * k + lean * 0.3 * k;
+      ctx.strokeStyle = 'rgba(70,70,80,0.75)';
+      ctx.lineWidth = Math.max(0.4, k * 0.08);
       ctx.beginPath();
-      ctx.moveTo(-2.8 * k, -1.8 * k);
-      ctx.lineTo(sx + 1 * k, -2.6 * k);
+      ctx.moveTo(-1.6 * k, -3.3 * k + bob);
+      ctx.quadraticCurveTo((-1.6 * k + hx) / 2, -2.4 * k + Math.sin(now / 300) * 0.2 * k, hx, hy);
       ctx.stroke();
+      // --- 스키 뒤 물보라 꼬리 (위로 솟았다 흩어짐) ---
+      for (let i = 0; i < 22; i++) {
+        const a = ((now / 520 + i / 22 + s.seed * 0.3) % 1);
+        const px = sx - 1.2 * k - a * 4.5 * k;
+        const py = -0.2 * k - Math.sin(a * Math.PI) * (3.2 + (i % 3) * 0.7) * k; // 물보라 꼬리를 더 높게
+        ctx.fillStyle = `rgba(255,255,255,${(0.85 * (1 - a)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(0.5, k * (0.32 - a * 0.14)), 0, TAU);
+        ctx.fill();
+      }
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
       ctx.beginPath();
-      ctx.ellipse(sx - 1.5 * k, -0.2 * k, 3 * k, 0.5 * k, 0, 0, TAU);
+      ctx.ellipse(sx - 0.6 * k, 0.05 * k, 2.6 * k, 0.4 * k, 0, 0, TAU);
       ctx.fill();
-      ctx.strokeStyle = '#2b2b33';
-      ctx.lineWidth = Math.max(0.6, k * 0.35);
+      // --- 스키 ---
+      ctx.strokeStyle = '#f4c542';
+      ctx.lineWidth = Math.max(0.6, k * 0.22);
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(sx, -0.4 * k);
-      ctx.lineTo(sx + lean * 0.3, -2.4 * k);
-      ctx.lineTo(sx + 0.8 * k, -2.6 * k);
+      ctx.moveTo(sx - 1.6 * k, -0.15 * k);
+      ctx.lineTo(sx + 1.5 * k, -0.25 * k);
+      ctx.quadraticCurveTo(sx + 1.9 * k, -0.3 * k, sx + 2 * k, -0.6 * k); // 앞코가 살짝 들림
       ctx.stroke();
-      ctx.fillStyle = '#f08a5d';
+      // --- 스키어: 무릎 굽히고 뒤로 기댐, 팔은 손잡이로 쭉 ---
+      const hipX = sx - 0.7 * k + lean * 0.2 * k;
+      const hipY = -1.5 * k;
+      const kneeX = sx + 0.4 * k;
+      const kneeY = -1.0 * k;
+      const shX = sx - 0.3 * k + lean * 0.4 * k;
+      const shY = -2.9 * k;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#2b3550'; // 다리 (수트)
+      ctx.lineWidth = Math.max(0.7, k * 0.42);
       ctx.beginPath();
-      ctx.arc(sx + lean * 0.3, -3.1 * k, 0.55 * k, 0, TAU);
+      ctx.moveTo(sx - 0.2 * k, -0.3 * k);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(hipX, hipY);
+      ctx.stroke();
+      ctx.strokeStyle = '#f08a5d'; // 몸통 (주황 구명조끼)
+      ctx.lineWidth = Math.max(0.8, k * 0.75);
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(shX, shY);
+      ctx.stroke();
+      ctx.strokeStyle = '#f2c9a6'; // 팔
+      ctx.lineWidth = Math.max(0.5, k * 0.24);
+      ctx.beginPath();
+      ctx.moveTo(shX + 0.1 * k, shY + 0.2 * k);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.strokeStyle = '#3a3d47'; // 손잡이
+      ctx.lineWidth = Math.max(0.5, k * 0.16);
+      ctx.beginPath();
+      ctx.moveTo(hx, hy - 0.35 * k);
+      ctx.lineTo(hx, hy + 0.35 * k);
+      ctx.stroke();
+      ctx.fillStyle = '#f2c9a6'; // 머리 + 헬멧
+      ctx.beginPath();
+      ctx.arc(shX - 0.15 * k, shY - 0.6 * k, 0.5 * k, 0, TAU);
       ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(shX - 0.2 * k, shY - 0.7 * k, 0.52 * k, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.fill();
+
     }
   }
 
