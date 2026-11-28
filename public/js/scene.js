@@ -645,7 +645,8 @@ export class Scene {
     g.addColorStop(0.65, rgb(mix(zen, hor, 0.55)));
     g.addColorStop(1, rgb(hor));
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, horizonY + 1);
+    // 수평선 아래까지 넉넉히: 기울여서 바다 층이 살짝 내려가도 틈(검은 선)이 보이지 않게
+    ctx.fillRect(0, 0, W, horizonY + 24);
 
     if (wk > 0.01) {
       // 노을 띠: 수평선부터 위로 주황 → 분홍 → 보라
@@ -960,25 +961,38 @@ export class Scene {
       const yy = horizonY + t * t * (shoreY - horizonY);
       // 수평선에서 서서히 나타나 해변 앞에서 서서히 옅어짐 (뚝 끊기지 않게)
       ctx.globalAlpha = clamp(t / 0.1) * clamp((1 - t) / 0.18);
-      // 물결 골(그늘): 밝은 마루 바로 아래 어두운 줄 → 물결이 솟아 보이게
-      ctx.strokeStyle = `rgba(5,15,40,${(0.06 + 0.08 * t).toFixed(3)})`;
-      ctx.lineWidth = 1 + t * 1.2;
-      ctx.beginPath();
-      for (let x = 0; x < W + 24; x += 24) {
-        const yv = yy + 1.2 + t * 1.6 + Math.sin(x / 40 + id * 2 + nowMs / 900) * (0.6 + t * 2);
-        if (x === 0) ctx.moveTo(x, yv);
-        else ctx.lineTo(x, yv);
+      // 실제 바다처럼: 물결 줄이 화면 끝까지 똑같이 이어지지 않고 군데군데 진했다 옅어짐(줄마다 고정된 무늬, 바람 따라 아주 천천히 흐름)
+      // 그늘은 진한 선이 아니라 마루 뒤로 번지는 옅고 넓은 띠, 마루가 진한 곳에만
+      const wave = (x) => yy + Math.sin(x / 40 + id * 2 + nowMs / 900) * (0.6 + t * 2);
+      const patch = (x) => {
+        const v = 0.5 + 0.5 * Math.sin(x / (55 + (Math.abs(id) % 5) * 18) + id * 1.37 + nowMs / 14000) * Math.sin(x / 23 + id * 0.7);
+        return v * v * (3 - 2 * v);
+      };
+      const STEPX = 12;
+      ctx.lineCap = 'round';
+      const rowA = ctx.globalAlpha;
+      for (let x = 0; x < W + STEPX; x += STEPX) {
+        const p = patch(x + STEPX / 2);
+        if (p < 0.12) continue;
+        const y1 = wave(x);
+        const y2 = wave(x + STEPX);
+        // 그늘: 마루 바로 뒤(아래)로 번지는 옅은 띠
+        ctx.globalAlpha = rowA * p;
+        ctx.strokeStyle = `rgba(10,25,55,${(0.025 + 0.05 * t).toFixed(3)})`;
+        ctx.lineWidth = 2 + t * 3.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y1 + 1.5 + t * 2.2);
+        ctx.lineTo(x + STEPX, y2 + 1.5 + t * 2.2);
+        ctx.stroke();
+        // 마루: 빛 받은 가는 선
+        ctx.strokeStyle = rippleBase;
+        ctx.lineWidth = 0.8 + t * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(x, y1);
+        ctx.lineTo(x + STEPX, y2);
+        ctx.stroke();
       }
-      ctx.stroke();
       ctx.lineWidth = 1;
-      ctx.strokeStyle = rippleBase;
-      ctx.beginPath();
-      for (let x = 0; x < W + 24; x += 24) {
-        const yv = yy + Math.sin(x / 40 + id * 2 + nowMs / 900) * (0.6 + t * 2);
-        if (x === 0) ctx.moveTo(x, yv);
-        else ctx.lineTo(x, yv);
-      }
-      ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
