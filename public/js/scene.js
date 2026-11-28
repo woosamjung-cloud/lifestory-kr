@@ -520,7 +520,8 @@ export class Scene {
       ctx.fillRect(0, 0, W, H);
     }
     ctx.save();
-    ctx.translate(0, camY);
+    // 2.5D 깊이감: 앞뒤로 기울이면 먼 하늘은 조금(35%), 바다·섬은 중간(60%), 해변은 다(100%) 움직임
+    ctx.translate(0, camY * 0.35);
     const sun = this.sunInfo();
     const e = sun.elevation;
     const [zen, hor] = skyColors(e);
@@ -702,6 +703,8 @@ export class Scene {
     // 기러기 떼: 가끔(40~100초마다) 흰 기러기들이 V자로 날아와 하늘을 가로질러 사라짐
     this.drawGeese(ctx, nowMs, light, W, horizonY);
 
+    // ---- 바다 층 (섬·바다·배): 하늘보다 조금 더 움직임 ----
+    ctx.translate(0, camY * 0.25);
     // 서해 섬 실루엣 (정서진)
     if (this.place === 'west') {
       ctx.fillStyle = rgb(mix(mix(mix(zen, [0, 0, 0], 0.4), hor, 0.25), [28, 12, 14], 0.85 * (this.sat || 0)));
@@ -720,7 +723,7 @@ export class Scene {
     sg.addColorStop(0, rgb(mix(seaTop, [0, 0, 0], 0.15)));
     sg.addColorStop(1, rgb(mix(zen, [0, 10, 30], 0.45)));
     ctx.fillStyle = sg;
-    ctx.fillRect(0, horizonY, W, shoreY - horizonY + 2);
+    ctx.fillRect(0, horizonY, W, shoreY - horizonY + 16);
     if (wk > 0.01) {
       // 노을이 바다에 번짐 (수평선 쪽이 진하고 가까울수록 옅게)
       const sr = ctx.createLinearGradient(0, horizonY, 0, shoreY);
@@ -844,7 +847,7 @@ export class Scene {
 
     // ---------- 여기부터 넓은 해변(월드): 카메라만큼 옆으로 옮겨서 그림 ----------
     ctx.save();
-    ctx.translate(-this.camX, 0);
+    ctx.translate(-this.camX, camY * 0.4); // 해변 층: 기울기를 다 받음 (합계 100%)
     {
     const W = this.WW;
     // 땅 (정동진: 모래사장 / 정서진: 나무 데크)
@@ -965,6 +968,9 @@ export class Scene {
     this.drawFireGlow(ctx, fire, nowMs, fireNight);
     draw.push({ sl: { y: fire.y, x: fire.x }, fire: true });
     draw.sort((a, b) => a.sl.y - b.sl.y);
+    // 2.5D 모닥불 그림자: 불 가까이 있는 사람·반려동물 뒤로, 불 반대쪽으로 길게 일렁임 (사람보다 먼저 바닥에)
+    const lit = this.fireLit(draw, fire, nowMs, fireNight);
+    this.drawFireShadows(ctx, lit);
     const tags = [];
     for (const { sl, p, fire: isFire } of draw) {
       if (isFire) {
@@ -1044,6 +1050,7 @@ export class Scene {
     ctx.restore();
     // 불빛이 가까운 사람들을 따뜻하게 비춤
     this.drawFireLight(ctx, fire, nowMs, fireNight);
+    this.drawFireRim(ctx, lit);
     this.drawFuelHint(ctx, fire, nowMs);
 
     // 다른 사람 이름표 (RPG처럼 머리 위, 은은하게). 가까운 사람부터 놓고, 겹치면 한 칸 위로, 그래도 겹치면 생략
@@ -1502,6 +1509,71 @@ export class Scene {
     ctx.beginPath();
     ctx.ellipse(f.x, f.y, R, R * 0.45, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // 불 가까이 있는 것들: 불에서의 방향과 가까운 정도
+  fireLit(draw, f, t, night) {
+    const out = [];
+    const fl = this.flicker(t, 2) * (0.55 + 0.45 * this.fuelK());
+    const D = f.s * 6.5;
+    for (const d of draw) {
+      if (d.fire || !d.sl || d.sl.s == null) continue;
+      const sl = d.sl;
+      const items = [{ x: sl.x, y: sl.y, s: sl.s, pet: false }];
+      if (d.p && d.p.pet && !(sl.walking || (d.p.me ? this.selfUp : d.p.up))) items.push({ x: sl.x + sl.s * 0.62, y: sl.y, s: sl.s * 0.55, pet: true });
+      for (const it of items) {
+        const dx = it.x - f.x;
+        const dy = (it.y - f.y) * 2.2; // 바닥은 위에서 비스듬히 보이니 앞뒤 거리를 늘려 계산
+        const dist = Math.hypot(dx, dy);
+        if (dist > D || dist < 1) continue;
+        out.push({ ...it, ux: dx / dist, uy: dy / dist, prox: 1 - dist / D, fl, night });
+      }
+    }
+    return out;
+  }
+
+  drawFireShadows(ctx, lit) {
+    for (const o of lit) {
+      const a = (0.08 + 0.36 * o.night) * o.prox * (0.8 + 0.4 * (o.fl - 0.82) / 0.2);
+      if (a < 0.01) continue;
+      const L = o.s * (0.45 + 0.8 * o.prox) * (0.9 + 0.25 * (o.fl - 0.82) / 0.2); // 불이 일렁이면 그림자 길이도
+      const cx = o.x + o.ux * L * 0.55;
+      const cy = o.y + o.uy * L * 0.18;
+      const ang = Math.atan2(o.uy * 0.32, o.ux);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, L * 0.6);
+      g.addColorStop(0, `rgba(25,12,6,${a.toFixed(3)})`);
+      g.addColorStop(1, 'rgba(25,12,6,0)');
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.translate(-cx, -cy);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, L * 0.6, o.s * (o.pet ? 0.16 : 0.2), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // 불 쪽 몸에 비치는 따뜻한 빛 (밤일수록, 가까울수록, 불이 일렁이는 만큼)
+  drawFireRim(ctx, lit) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const o of lit) {
+      const a = 0.26 * o.night * o.prox * o.fl;
+      if (a < 0.01) continue;
+      const hx = o.x - o.ux * o.s * 0.2;
+      const hy = o.y - o.s * (o.pet ? 0.25 : 0.55);
+      const r = o.s * (o.pet ? 0.32 : 0.55);
+      const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
+      g.addColorStop(0, `rgba(255,150,70,${a.toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255,120,50,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   drawFireLight(ctx, f, t, night) {
