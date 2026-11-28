@@ -916,12 +916,13 @@ async function handleShop(req, res, url) {
 // 보안 헤더: 다른 사이트에 끼워 넣기·내용 추측·주소 새기 막기, 불러올 수 있는 곳을 정해 둠
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://js.tosspayments.com https://www.paypal.com https://*.paypal.com",
+  "script-src 'self' https://js.tosspayments.com https://www.paypal.com https://*.paypal.com https://maps.googleapis.com https://maps.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
   "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob:",
-  "connect-src 'self' ws: wss: https://*.paypal.com https://*.tosspayments.com",
+  "connect-src 'self' ws: wss: https://*.paypal.com https://*.tosspayments.com https://maps.googleapis.com https://*.googleapis.com https://maps.gstatic.com",
+  "worker-src 'self' blob:",
   "frame-src https://*.paypal.com https://*.tosspayments.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -998,6 +999,10 @@ function route(req, res) {
     const ok = admin.length >= 8 && key.length === admin.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(admin));
     if (!ok) return json(res, 404, { error: '없는 주소예요' });
     return json(res, 200, { summary: counts.feedback || { n: 0, sum: 0, rated: 0 }, items: readFeedback(200) });
+  }
+  if (url.pathname === '/api/config') {
+    // 화면에서 쓰는 공개 설정 (구글 지도 키는 브라우저용이라 공개돼도 되고, 구글 콘솔에서 사이트 주소로 제한함)
+    return json(res, 200, { mapsKey: process.env.GOOGLE_MAPS_KEY || null });
   }
   if (url.pathname === '/api/status') {
     const body = Object.fromEntries(

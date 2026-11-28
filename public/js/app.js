@@ -13,6 +13,7 @@ import {
 import { Scene, FUEL_SECONDS } from './scene.js';
 import { TrainIntro } from './train.js';
 import { renderRouteMap, REGIONS, PLANNED, km, travelMode, MODE_ICON } from './routemap.js';
+import { loadGoogleMaps, renderGoogleRoute } from './googlemap.js';
 import { CHAR_LIST, BLANKETS, HAIRS, PETS, renderPortrait, renderPetPortrait } from './characters.js';
 import { Net } from './net.js';
 import { makeTicket, makeProofCard, makeHomeCard, downloadCanvas, shareImage } from './cards.js';
@@ -306,6 +307,28 @@ function destText(key, now) {
 }
 // ---------- 이불특급열차 노선도 ----------
 let homeRegion = store.get('homeRegion', null); // REGIONS 키 (기기에만 저장)
+let gmaps = null; // 구글 지도 (키가 있고 잘 불러왔을 때만)
+fetch('api/config')
+  .then((r) => r.json())
+  .then((c) => c && c.mapsKey && loadGoogleMaps(c.mapsKey))
+  .then((g) => {
+    if (!g) return;
+    gmaps = g;
+    renderRoute();
+  })
+  .then(() => {
+    // 키가 틀렸거나 사이트 주소 제한에 걸리면 구글이 이 함수를 부름 → 직접 그린 노선도로 돌아감
+    window.gm_authFailure = () => {
+      gmaps = null;
+      const box = $('route-map');
+      if (box) {
+        box._gm = null;
+        box.classList.remove('gm');
+      }
+      renderRoute();
+    };
+  })
+  .catch(() => {}); // 못 불러오면 직접 그린 노선도 그대로
 function myHome() {
   return homeRegion && REGIONS[homeRegion] ? REGIONS[homeRegion] : null;
 }
@@ -324,7 +347,8 @@ function renderRoute() {
     }
     return { key: d.key, name: placeName(d.key), lat: p.lat, lon: p.lon, kind: p.kind, sub };
   });
-  renderRouteMap(box, {
+  // 구글 지도 키가 있으면 실제 지도 위에, 없으면 직접 그린 노선도
+  (gmaps ? (b, o) => renderGoogleRoute(b, gmaps, o) : renderRouteMap)(box, {
     stations,
     planned: PLANNED,
     home,

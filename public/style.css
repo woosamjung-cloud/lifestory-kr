@@ -893,3 +893,7 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .region-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
 .region-btn { border: 2px solid var(--line); background: var(--paper-2); color: var(--ink); border-radius: 12px; padding: 9px 4px; font: inherit; font-size: 14px; cursor: pointer; }
 .region-btn.on { border-color: #c8453e; background: rgba(200, 69, 62, 0.14); }
+
+/* 구글 지도 노선도 */
+.route-map.gm { height: 360px; border-radius: 12px; overflow: hidden; }
+.route-map.gm .gm-style { font-family: "Gowun Batang", serif; }
