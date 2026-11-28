@@ -813,16 +813,7 @@ export class Scene {
     // ---- 바다 층 (섬·바다·배): 하늘보다 조금 더 움직임 ----
     ctx.translate(0, camY * 0.25);
     // 서해 섬 실루엣 (정서진)
-    if (this.place === 'west') {
-      ctx.fillStyle = rgb(mix(mix(mix(zen, [0, 0, 0], 0.4), hor, 0.25), [28, 12, 14], 0.85 * (this.sat || 0)));
-      for (const is of this.islands) {
-        const ix = is.x * W - (this.farShift || 0) * 1.6;
-        ctx.beginPath();
-        ctx.moveTo(ix - is.w * W * 0.5, horizonY + 1);
-        ctx.quadraticCurveTo(ix, horizonY - is.h * H * 2.2, ix + is.w * W * 0.5, horizonY + 1);
-        ctx.fill();
-      }
-    }
+    if (this.place === 'west') this.drawWestCoast(ctx, W, H, horizonY, zen, hor, light, nowMs);
 
     // 바다
     const seaTop = mix(hor, zen, 0.35);
@@ -2854,6 +2845,184 @@ export class Scene {
       c.tints.set(key, img);
     }
     return img;
+  }
+
+  // 정서진 바다 건너 풍경: 겹겹이 이어진 섬 능선(먼 섬은 옅게), 먼 사장교, 작은 바위섬과 등대, 밤엔 불빛
+  // 지형이라 모양은 고정, 카메라에 따라 먼 것은 적게·가까운 것은 많이 움직여 깊이감
+  drawWestCoast(ctx, W, H, horizonY, zen, hor, light, nowMs) {
+    if (!this.westCoast) {
+      let r = 20251;
+      const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
+      // 섬 하나: [시작 u, 끝 u, 높이, 울퉁불퉁함, 나무 혹 있음]
+      const isl = (u0, u1, h, rough, trees) => {
+        const pts = [];
+        const n = 28;
+        const ph = rnd() * 6;
+        for (let i = 0; i <= n; i++) {
+          const t = i / n;
+          const shape = Math.sin(t * Math.PI) ** 0.7; // 가운데가 높고 양끝이 바다로 잠김
+          const bump = 1 + rough * (0.35 * Math.sin(t * 9 + ph) + 0.2 * Math.sin(t * 23 + ph * 2) + 0.1 * (rnd() - 0.5));
+          pts.push([u0 + (u1 - u0) * t, h * shape * bump]);
+        }
+        return { pts, trees };
+      };
+      this.westCoast = {
+        far: [isl(-0.05, 0.3, 0.013, 0.3), isl(0.34, 0.78, 0.018, 0.35), isl(0.82, 1.08, 0.011, 0.25)],
+        mid: [isl(0.05, 0.22, 0.032, 0.5, true), isl(0.58, 0.74, 0.026, 0.55, true)],
+        near: [isl(0.86, 0.95, 0.02, 0.8)],
+        bridge: { u0: 0.2, u1: 0.44, t1: 0.27, t2: 0.37 },
+        lights: Array.from({ length: 26 }, () => ({ u: rnd(), ph: rnd() * 6, s: 0.6 + rnd() * 0.8 })),
+      };
+    }
+    const wc = this.westCoast;
+    const sat = this.sat || 0;
+    const night = clamp(1 - light / 0.35);
+    const dark = mix(mix(zen, [0, 0, 0], 0.45), [28, 12, 14], 0.85 * sat);
+    const shift = this.farShift || 0;
+    const baseY = horizonY + 1;
+    const drawLayer = (list, par, col, rimA) => {
+      for (const is of list) {
+        ctx.fillStyle = rgb(col);
+        ctx.beginPath();
+        is.pts.forEach(([u, hh], i) => {
+          const x = u * W - shift * par;
+          const y = baseY - hh * H;
+          if (i === 0) ctx.moveTo(x, baseY);
+          ctx.lineTo(x, y);
+        });
+        const last = is.pts[is.pts.length - 1];
+        ctx.lineTo(last[0] * W - shift * par, baseY);
+        ctx.closePath();
+        ctx.fill();
+        // 나무 혹: 능선 위로 작은 둥근 덩어리들
+        if (is.trees) {
+          for (let i = 2; i < is.pts.length - 2; i += 1) {
+            const [u, hh] = is.pts[i];
+            const x = u * W - shift * par;
+            const y = baseY - hh * H;
+            ctx.beginPath();
+            ctx.arc(x, y + 1, Math.max(1, H * 0.0026 * (1 + (i % 3) * 0.25)), Math.PI, 0);
+            ctx.fill();
+          }
+        }
+        // 해를 등진 능선 윤곽 빛 (노을 때)
+        if (rimA > 0.02) {
+          ctx.strokeStyle = `rgba(255,170,110,${rimA.toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          is.pts.forEach(([u, hh], i) => {
+            const x = u * W - shift * par;
+            const y = baseY - hh * H;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+      }
+    };
+    // 먼 섬 (옅게, 해무에 묻힘)
+    const farCol = mix(dark, hor, 0.62);
+    drawLayer(wc.far, 1.1, farCol, 0.35 * sat);
+    // 먼 사장교: 두 주탑과 부채꼴 케이블 (먼 섬과 같은 옅은 색)
+    {
+      const b = wc.bridge;
+      const x0 = b.u0 * W - shift * 1.1;
+      const x1 = b.u1 * W - shift * 1.1;
+      const deckY = baseY - H * 0.009;
+      const towerH = H * 0.026;
+      const col = rgb(mix(dark, hor, 0.5));
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = Math.max(1, H * 0.0022);
+      ctx.beginPath();
+      ctx.moveTo(x0, deckY);
+      ctx.lineTo(x1, deckY);
+      ctx.stroke();
+      for (const t of [b.t1, b.t2]) {
+        const tx = t * W - shift * 1.1;
+        // A자 주탑
+        ctx.lineWidth = Math.max(1.2, H * 0.003);
+        ctx.beginPath();
+        ctx.moveTo(tx - H * 0.006, deckY + 2);
+        ctx.lineTo(tx, deckY - towerH);
+        ctx.lineTo(tx + H * 0.006, deckY + 2);
+        ctx.stroke();
+        // 케이블
+        ctx.lineWidth = 0.6;
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        for (let i = 1; i <= 6; i++) {
+          const d = (i / 6) * (x1 - x0) * 0.2;
+          ctx.moveTo(tx, deckY - towerH * 0.92);
+          ctx.lineTo(tx - d, deckY);
+          ctx.moveTo(tx, deckY - towerH * 0.92);
+          ctx.lineTo(tx + d, deckY);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        // 밤: 주탑 꼭대기 빨간 항공등 (천천히 깜빡)
+        if (night > 0.1) {
+          const on = 0.5 + 0.5 * Math.sin(nowMs / 1300 + t * 20);
+          ctx.fillStyle = `rgba(255,80,70,${(night * (0.4 + 0.6 * on)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(tx, deckY - towerH - 1, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = col;
+        }
+      }
+      // 밤: 다리 위 가로등 줄
+      if (night > 0.1) {
+        for (let i = 0; i <= 12; i++) {
+          const x = x0 + ((x1 - x0) * i) / 12;
+          ctx.fillStyle = `rgba(255,220,150,${(night * (0.55 + 0.25 * Math.sin(nowMs / 2200 + i))).toFixed(3)})`;
+          ctx.fillRect(x - 0.7, deckY - 1.6, 1.4, 1.4);
+        }
+      }
+    }
+    // 밤: 먼 섬 해안 마을 불빛
+    if (night > 0.1) {
+      for (const l of wc.lights) {
+        const isl = wc.far.find((f) => l.u >= f.pts[0][0] && l.u <= f.pts[f.pts.length - 1][0]);
+        if (!isl) continue;
+        const x = l.u * W - shift * 1.1;
+        const a = night * (0.4 + 0.3 * Math.sin(nowMs / 3000 + l.ph));
+        ctx.fillStyle = `rgba(255,214,150,${a.toFixed(3)})`;
+        ctx.fillRect(x, baseY - 2.2 - l.s, 1.3 * l.s, 1.3 * l.s);
+      }
+    }
+    // 중간 섬 (나무가 있는 섬)
+    drawLayer(wc.mid, 1.6, mix(dark, hor, 0.28), 0.5 * sat);
+    // 가까운 작은 바위섬 + 하얀 등대
+    drawLayer(wc.near, 2.1, mix(dark, [0, 0, 0], 0.15), 0.6 * sat);
+    {
+      const n = wc.near[0];
+      const mid = n.pts[Math.floor(n.pts.length / 2)];
+      const lx = mid[0] * W - shift * 2.1;
+      const ly = baseY - mid[1] * H;
+      const lh = H * 0.03;
+      ctx.fillStyle = night > 0.5 ? rgb(mix([235, 235, 240], [40, 40, 55], night * 0.7)) : rgb(mix([245, 243, 238], dark, 0.25 + 0.5 * sat));
+      ctx.beginPath();
+      ctx.moveTo(lx - H * 0.0035, ly + 1);
+      ctx.lineTo(lx - H * 0.0022, ly - lh);
+      ctx.lineTo(lx + H * 0.0022, ly - lh);
+      ctx.lineTo(lx + H * 0.0035, ly + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#c8453e';
+      ctx.fillRect(lx - H * 0.003, ly - lh - H * 0.006, H * 0.006, H * 0.006);
+      // 밤: 등대 불빛이 천천히 돌며 비춤
+      if (night > 0.1) {
+        const sw = (nowMs / 6000) % 1;
+        const beam = Math.max(0, Math.sin(sw * Math.PI * 2));
+        const g = ctx.createRadialGradient(lx, ly - lh - H * 0.003, 0, lx, ly - lh - H * 0.003, H * 0.03);
+        g.addColorStop(0, `rgba(255,245,200,${(night * (0.5 + 0.5 * beam)).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255,245,200,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lx, ly - lh - H * 0.003, H * 0.03, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   // 빛내림: 해가 구름 사이로 비칠 때 부채꼴로 퍼지는 빛줄기 (아주 은은하게 숨 쉬듯)
