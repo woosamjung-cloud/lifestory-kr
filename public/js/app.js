@@ -2273,6 +2273,63 @@ function hash(str) {
   return h >>> 0;
 }
 
+// ---------- 2.5D 입체 카드 (승차권·인증 사진·귀가 인증) ----------
+// 손가락으로 옆으로 밀거나 마우스를 올리면 카드가 입체로 기울고 반짝이는 빛이 지나감.
+// 탑승 중엔 휴대폰 기울기도 따라감, 가만히 두면 아주 천천히 살랑 (불멍처럼 차분하게)
+function make3d(img) {
+  if (!img || img.closest('.card3d')) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'card3d';
+  const inner = document.createElement('div');
+  inner.className = 'c3-inner';
+  const shine = document.createElement('div');
+  shine.className = 'c3-shine';
+  img.parentNode.insertBefore(wrap, img);
+  inner.append(img, shine);
+  wrap.append(inner);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let tx = 0;
+  let ty = 0;
+  let x = 0;
+  let y = 0;
+  let touchedAt = 0;
+  const lim = (v) => Math.max(-1, Math.min(1, v));
+  wrap.addEventListener('pointermove', (e) => {
+    const r = wrap.getBoundingClientRect();
+    tx = lim(((e.clientX - r.left) / r.width) * 2 - 1);
+    ty = lim(((e.clientY - r.top) / r.height) * 2 - 1);
+    touchedAt = performance.now();
+  });
+  wrap.addEventListener('pointerleave', () => {
+    tx = 0;
+    ty = 0;
+  });
+  const loop = (now) => {
+    if (!wrap.isConnected) return;
+    if (wrap.offsetParent !== null && !reduce) {
+      if (now - touchedAt > 1500) {
+        // 탑승 중 휴대폰 기울기, 아니면 아주 천천히 살랑
+        if (scene.tiltB != null && state.screen === 'ride') {
+          tx = lim((scene.tiltG || 0) / 25);
+          ty = lim(((scene.tiltB || 0) - 40) / 30);
+        } else {
+          tx = Math.sin(now / 2600) * 0.22;
+          ty = Math.cos(now / 3300) * 0.12;
+        }
+      }
+      x += (tx - x) * 0.12;
+      y += (ty - y) * 0.12;
+      inner.style.transform = `rotateY(${(x * 12).toFixed(2)}deg) rotateX(${(-y * 9).toFixed(2)}deg)`;
+      shine.style.backgroundPosition = `${(50 + x * 45).toFixed(1)}% ${(50 + y * 45).toFixed(1)}%`;
+      shine.style.opacity = (0.35 + 0.45 * Math.min(1, Math.hypot(x, y) * 1.4)).toFixed(2);
+      inner.style.boxShadow = `${(-x * 14).toFixed(1)}px ${(10 + y * 8).toFixed(1)}px 26px rgba(0,0,0,0.32)`;
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+['ticket-img', 'card-img', 'home-img'].forEach((id) => make3d($(id)));
+
 // ---------- 화면 확대·밀림 되돌리기 ----------
 // 아이폰에서 글자를 쓰고 나면 확대된 채로 남거나 화면이 밀릴 때가 있어, 칸을 벗어나면 원래 크기·위치로 되돌림
 (function keepViewport() {

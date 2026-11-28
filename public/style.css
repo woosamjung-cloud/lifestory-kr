@@ -854,3 +854,14 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 
 /* 첫 화면 제목 아래 한마디: 이불특급열차 출발합니데이! */
 .eyebrow.tagline { margin: 6px 0 10px; }
+
+/* 2.5D 입체 카드 */
+.card3d { perspective: 900px; position: relative; touch-action: pan-y; }
+.card3d .c3-inner { position: relative; border-radius: 16px; transform-style: preserve-3d; will-change: transform; }
+.card3d .c3-inner > img { margin: 0; }
+.card3d .c3-shine { position: absolute; inset: 0; border-radius: 16px; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, rgba(255,255,255,0) 32%, rgba(255,255,255,0.42) 46%, rgba(255,226,190,0.28) 52%, rgba(255,255,255,0) 66%);
+  background-size: 260% 260%; opacity: 0.4; }
+#home-img + .c3-shine, .card3d:has(#home-img) .c3-inner { border-radius: 12px; }
+.card3d:has(#home-img) { margin: 6px 0 10px; }
+@media (prefers-reduced-motion: reduce) { .card3d .c3-shine { display: none; } }
