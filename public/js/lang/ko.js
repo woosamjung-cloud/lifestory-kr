@@ -5,7 +5,7 @@ export default {
   // 키로 찾는 문장 (HTML의 data-i18n, JS의 t('키'))
   keys: {
     'lang.name': '한국어',
-    'home.eyebrow': '곧 방구석 해돋이호 출발합니다',
+    'home.eyebrow': '이불특급열차 출발합니데이!',
     'home.title': '이불 밖은 추우니까',
     'home.lead': '잠옷 입고 탑승하세요. 혼자 보면 추우니까,<br>정동진 해돋이와 정서진 노을을 같이 봐요.',
     'picket.tag': '대기실 피켓',

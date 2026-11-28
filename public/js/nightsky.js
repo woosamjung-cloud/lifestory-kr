@@ -101,6 +101,7 @@ export class NightSky {
       ctx.fillRect(0, 0, v.W, v.horizonY + 1);
     }
     // 달 (낮에도 희미하게 보임)
+    scene.moonInfo = null; // 바다의 달빛 기둥에서 씀
     if (mh.alt > -1) this.drawMoon(ctx, scene, v, mh, moon, starA, cover);
 
     if (vis > 0.02) {
@@ -233,6 +234,7 @@ export class NightSky {
     if (p.x < -40 || p.x > v.W + 40 || p.y < -40) return;
     const r = Math.max(9, scene.H * 0.018);
     const a = (0.35 + 0.65 * starA) * (1 - cover * 0.7) * clamp(mh.alt / 3 + 0.3);
+    scene.moonInfo = { x: p.x, alt: mh.alt, illum: moon.illum, a, r };
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, v.W, v.horizonY);

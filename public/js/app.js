@@ -731,7 +731,7 @@ $('board').addEventListener('click', () => {
 const trainIntro = new TrainIntro($('train-cv'));
 function playTrain(ev, home = null) {
   const place = PLACES[ev.place];
-  $('train-text').textContent = home ? '방구석행 귀가 열차가\n출발합니다' : `${place.name}행 ${ev.kind === 'sunrise' ? '해돋이호' : '해넘이호'}가\n출발합니다`;
+  $('train-text').textContent = home ? '방구석행 이불특급열차\n출발합니데이!' : `${place.name}행 이불특급열차\n출발합니데이!`;
   $('train-pre').textContent = home ? `${place.name}에서 따뜻한 이불 속으로` : '이불 밖은 추우니까,\n이불 속에서 끊은 승차권으로';
   const ov = $('train');
   // 그 장소의 지금 해 높이로 낮·밤 (지평선 아래 2도보다 낮으면 밤: 아파트 야경, 위면 낮: 산과 들)
@@ -983,7 +983,7 @@ async function shareTo(k, canvas, file, text) {
   else toast(`📥 사진을 저장했어요${copied ? ' · 🔗 링크도 복사했어요' : ''}`);
 }
 const TICKET_FILE = 'haedoji-ticket.png';
-const TICKET_TEXT = '이불 밖은 추우니까 🎫 방구석 해돋이호 승차권 나왔어요. 잠옷 입고 같이 해 보러 가요!';
+const TICKET_TEXT = '이불 밖은 추우니까 🎫 이불특급열차 승차권 나왔어요. 잠옷 입고 같이 해 보러 가요!';
 document.querySelectorAll('#card .sns').forEach((b) => b.addEventListener('click', () => shareTo(b.dataset.sns, cardCanvas, CARD_FILE, shareText())));
 document.querySelectorAll('#ticket .sns').forEach((b) => b.addEventListener('click', () => shareTo(b.dataset.sns, ticketCanvas, TICKET_FILE, TICKET_TEXT)));
 

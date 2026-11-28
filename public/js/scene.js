@@ -819,6 +819,37 @@ export class Scene {
       ctx.restore();
     }
 
+    // 수평선 쪽 옅은 해무: 먼 바다일수록 하늘빛에 섞여 흐려짐 (깊이감)
+    {
+      const hz = ctx.createLinearGradient(0, horizonY, 0, horizonY + (shoreY - horizonY) * 0.35);
+      const hc = mix(hor, [255, 255, 255], 0.25);
+      hz.addColorStop(0, rgb(hc, 0.1 + 0.16 * light));
+      hz.addColorStop(1, rgb(hc, 0));
+      ctx.fillStyle = hz;
+      ctx.fillRect(0, horizonY, W, (shoreY - horizonY) * 0.35);
+    }
+    // 밤바다 달빛 기둥: 달 아래로 은빛 물결이 일렁이며 이어짐 (달이 밝고 높을수록, 구름이 적을수록)
+    const mi = this.moonInfo;
+    if (mi && mi.alt > 0 && starA > 0.15) {
+      const ma = clamp(mi.illum * 1.2) * mi.a * clamp(mi.alt / 8) * (1 - clamp((mi.alt - 55) / 25)) * starA;
+      if (ma > 0.03) {
+        for (let i = 0; i < 24; i++) {
+          const t = i / 24;
+          const yy = horizonY + 2 + t * t * (shoreY - horizonY);
+          const wv = Math.sin(nowMs / 520 + i * 1.7) * 5 * (1 + t);
+          const ww = mi.r * (0.5 + t * 2.4) * (0.55 + 0.45 * Math.sin(nowMs / 380 + i * 1.3));
+          const al = Math.min(0.75, ma * (0.7 - t * 0.4));
+          const x0 = mi.x - ww / 2 + wv;
+          const lg = ctx.createLinearGradient(x0, 0, x0 + ww, 0);
+          lg.addColorStop(0, 'rgba(225,232,255,0)');
+          lg.addColorStop(0.5, `rgba(235,240,255,${al.toFixed(3)})`);
+          lg.addColorStop(1, 'rgba(225,232,255,0)');
+          ctx.fillStyle = lg;
+          ctx.fillRect(x0, yy, ww, 1.3 + t * 1.4);
+        }
+      }
+    }
+
     // 잔물결 (해가 낮을 때는 금빛을 띰)
     ctx.strokeStyle = glit > 0.02 ? `rgba(255,${Math.round(225 - 25 * glit)},${Math.round(200 - 60 * glit)},${0.06 + 0.12 * light + 0.12 * glit})` : `rgba(255,255,255,${0.06 + 0.12 * light})`;
     ctx.lineWidth = 1;
@@ -831,6 +862,17 @@ export class Scene {
       const yy = horizonY + t * t * (shoreY - horizonY);
       // 수평선에서 서서히 나타나 해변 앞에서 서서히 옅어짐 (뚝 끊기지 않게)
       ctx.globalAlpha = clamp(t / 0.1) * clamp((1 - t) / 0.18);
+      // 물결 골(그늘): 밝은 마루 바로 아래 어두운 줄 → 물결이 솟아 보이게
+      ctx.strokeStyle = `rgba(5,15,40,${(0.06 + 0.08 * t).toFixed(3)})`;
+      ctx.lineWidth = 1 + t * 1.2;
+      ctx.beginPath();
+      for (let x = 0; x < W + 24; x += 24) {
+        const yv = yy + 1.2 + t * 1.6 + Math.sin(x / 40 + id * 2 + nowMs / 900) * (0.6 + t * 2);
+        if (x === 0) ctx.moveTo(x, yv);
+        else ctx.lineTo(x, yv);
+      }
+      ctx.stroke();
+      ctx.lineWidth = 1;
       ctx.strokeStyle = rippleBase;
       ctx.beginPath();
       for (let x = 0; x < W + 24; x += 24) {

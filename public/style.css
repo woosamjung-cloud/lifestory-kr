@@ -851,3 +851,6 @@ html[lang="en"] #home-title { font-weight: 250; line-height: 1.35; }
 
 /* 아이폰은 16px보다 작은 글자 칸을 누르면 화면을 확대하고 안 돌아오는 일이 있어 모든 글자 칸을 16px 이상으로 */
 input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: max(16px, 1em) !important; }
+
+/* 첫 화면 제목 아래 한마디: 이불특급열차 출발합니데이! */
+.eyebrow.tagline { margin: 6px 0 10px; }

@@ -47,7 +47,7 @@ export function seatLabel(seat, fallbackSeed = 0) {
 }
 
 export async function makeTicket({ name, char, color, hair = 0, pet = 0, event, seat, seed, round = false }) {
-  await loadGlyphs(`방구석해돋이호해넘이열차승차권편도왕복잠옷착용출발도착내방정동진정서진승객날짜일출일몰예정좌석호차번익명의여행자년월일새해첫마지막이불밖은추우니에서봐요담요를두른후드를쓴목도리를한비니를쓴코트를입은→0123456789:${name || ''}`);
+  await loadGlyphs(`방구석이불특급해돋이호해넘이열차승차권편도왕복잠옷착용출발도착내방정동진정서진승객날짜일출일몰예정좌석호차번익명의여행자년월일새해첫마지막이불밖은추우니에서봐요담요를두른후드를쓴목도리를한비니를쓴코트를입은→0123456789:${name || ''}`);
   const c = newCanvas();
   const ctx = localizeCtx(c.getContext('2d'));
   const place = PLACES[event.place];
@@ -89,8 +89,8 @@ export async function makeTicket({ name, char, color, hair = 0, pet = 0, event, 
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  fitFont(ctx, '방구석 해돋이호', 64, TITLE, tw * 0.58);
-  ctx.fillText('방구석 해돋이호', tx + 60, ty + 64);
+  fitFont(ctx, '이불특급열차', 64, TITLE, tw * 0.58);
+  ctx.fillText('이불특급열차', tx + 60, ty + 64);
   ctx.font = `30px ${FONT}`;
   ctx.fillText(east ? '해돋이 열차 · 승차권' : '해넘이 열차 · 승차권', tx + 60, ty + 115);
   ctx.textAlign = 'right';
