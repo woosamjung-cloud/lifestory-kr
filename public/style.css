@@ -865,3 +865,31 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 #home-img + .c3-shine, .card3d:has(#home-img) .c3-inner { border-radius: 12px; }
 .card3d:has(#home-img) { margin: 6px 0 10px; }
 @media (prefers-reduced-motion: reduce) { .card3d .c3-shine { display: none; } }
+
+/* 이불특급열차 노선도 */
+.route-card { margin: 4px 0 12px; padding: 10px 10px 6px; border-radius: 16px; background: #f6ecd9; border: 2px solid #e2cfb1; color: #3b2a20;
+  background-image: radial-gradient(rgba(120,90,60,0.08) 1px, transparent 1px); background-size: 6px 6px; }
+.route-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.route-title { font-family: var(--title); font-size: 18px; }
+.route-home { border: 1.5px solid #c8453e; color: #c8453e; background: #fffaf2; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.route-map { width: 100%; }
+.rm-svg { display: block; width: 100%; height: auto; max-height: 380px; margin: 0 auto; font-family: "Gowun Batang", serif; }
+.rm-line { fill: none; stroke-linecap: round; }
+.rm-line.on { stroke-width: 5; }
+.rm-line.plan { stroke-width: 2.5; stroke-dasharray: 6 6; opacity: 0.5; }
+.rm-home { fill: #c8453e; stroke: #fff; stroke-width: 3; }
+.rm-home-t { font-size: 14px; font-weight: 700; fill: #c8453e; paint-order: stroke; stroke: #f6ecd9; stroke-width: 4px; }
+.rm-stop { cursor: pointer; }
+.rm-stop text { font-size: 13px; fill: #8a6a52; paint-order: stroke; stroke: #f6ecd9; stroke-width: 3px; }
+.rm-stop.on text { font-size: 16px; font-weight: 700; fill: #3b2a20; }
+.rm-stop.on .rm-sub { font-size: 11.5px; font-weight: 400; fill: #8a6a52; }
+.rm-stop.on circle { stroke: #fff; stroke-width: 3; }
+.rm-stop.sel circle { stroke: #3b2a20; stroke-width: 3; }
+.rm-stop.plan circle { fill: #fffaf0; stroke-width: 2.5; }
+.rm-stop:focus-visible { outline: none; }
+.rm-stop:focus-visible circle { stroke: #ffcf5a; stroke-width: 4; }
+.rm-abroad { font-size: 13px; fill: #5f8fbf; }
+.route-note { margin: 2px 4px 2px; font-size: 12px; color: #8a6a52; }
+.region-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+.region-btn { border: 2px solid var(--line); background: var(--paper-2); color: var(--ink); border-radius: 12px; padding: 9px 4px; font: inherit; font-size: 14px; cursor: pointer; }
+.region-btn.on { border-color: #c8453e; background: rgba(200, 69, 62, 0.14); }

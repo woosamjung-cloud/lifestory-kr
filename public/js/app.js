@@ -12,6 +12,7 @@ import {
 } from './sun.js';
 import { Scene, FUEL_SECONDS } from './scene.js';
 import { TrainIntro } from './train.js';
+import { renderRouteMap, REGIONS, PLANNED, km, travelMode, MODE_ICON } from './routemap.js';
 import { CHAR_LIST, BLANKETS, HAIRS, PETS, renderPortrait, renderPetPortrait } from './characters.js';
 import { Net } from './net.js';
 import { makeTicket, makeProofCard, makeHomeCard, downloadCanvas, shareImage } from './cards.js';
@@ -303,7 +304,73 @@ function destText(key, now) {
   const mins = Math.floor(-diff / 60000);
   return { ev, kind, label: t(`dest.done.${kind}`), count: mins < 1 ? t('dest.justnow') : t('dest.ago', { m: mins }) };
 }
+// ---------- 이불특급열차 노선도 ----------
+let homeRegion = store.get('homeRegion', null); // REGIONS 키 (기기에만 저장)
+function myHome() {
+  return homeRegion && REGIONS[homeRegion] ? REGIONS[homeRegion] : null;
+}
+function renderRoute() {
+  const box = $('route-map');
+  if (!box) return;
+  const home = myHome();
+  const sel = state.event ? state.event.place : null;
+  const stations = DESTS.filter((d) => !PLACES[d.key].abroad).map((d) => {
+    const p = PLACES[d.key];
+    const mode = travelMode(home, p);
+    let sub = MODE_ICON[mode];
+    if (home && !home.abroad) {
+      const k = Math.round(km(home, p));
+      sub += ` ${k}km · ${Math.max(1, Math.round(k / 60) + 1)}초`; // 실제 거리 · 이불 속에선 몇 초
+    }
+    return { key: d.key, name: placeName(d.key), lat: p.lat, lon: p.lon, kind: p.kind, sub };
+  });
+  renderRouteMap(box, {
+    stations,
+    planned: PLANNED,
+    home,
+    selected: sel,
+    homeLabel: home ? `내 방 · ${home.name}` : '내 방',
+    onPick: (key) => {
+      state.placeMode = key;
+      stopPreview();
+      applyEvent(pickEvent(realNow()));
+      renderEventTexts();
+      $('dest-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    },
+    onPlanned: (name) => toast(`🚧 ${name}역은 공사 중이에요. 곧 개통해요!`),
+  });
+  $('home-region').textContent = home ? `🏠 내 방 · ${home.name}` : '🏠 내 방 고르기';
+}
+function openRegions() {
+  const grid = $('region-grid');
+  grid.innerHTML = '';
+  for (const [k, r] of Object.entries(REGIONS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'region-btn' + (k === homeRegion ? ' on' : '');
+    b.textContent = r.abroad ? '✈ 해외' : r.name;
+    b.addEventListener('click', () => {
+      homeRegion = k;
+      store.set('homeRegion', k);
+      $('regiondlg').close();
+      renderRoute();
+      toast(r.abroad ? '✈ 해외에서 출발하는 노선이에요' : `🏠 내 방을 ${r.name}(으)로 정했어요`);
+    });
+    grid.append(b);
+  }
+  $('regiondlg').showModal();
+}
+$('home-region').addEventListener('click', openRegions);
+$('region-close').addEventListener('click', () => $('regiondlg').close());
+$('region-clear').addEventListener('click', () => {
+  homeRegion = null;
+  store.set('homeRegion', null);
+  $('regiondlg').close();
+  renderRoute();
+});
+
 function renderDepartures() {
+  renderRoute();
   const box = $('dest-list');
   if (!box) return;
   const now = realNow();

@@ -54,6 +54,15 @@
           <span class="booth-title" data-i18n="booth.title">매표소</span>
           <span class="booth-right"><span class="booth-sub" data-i18n="booth.pick">어디로 떠날까요?</span><span class="live-badge" title="지금 이 시각의 해와 날씨, 함께 타는 사람들을 실시간으로 보여 줘요"><i aria-hidden="true"></i>LIVE</span></span>
         </div>
+        <!-- 이불특급열차 노선도: 내 방에서 명소로 -->
+        <div class="route-card">
+          <div class="route-head">
+            <span class="route-title">🗺 이불특급열차 노선도</span>
+            <button type="button" class="route-home" id="home-region">🏠 내 방 고르기</button>
+          </div>
+          <div class="route-map" id="route-map"></div>
+          <p class="route-note" id="route-note">● 운행 중 · ○ 공사 중 · 역을 누르면 승차권을 골라요</p>
+        </div>
         <div class="dest-list" id="dest-list" role="radiogroup" aria-label="행선지"></div>
         <div class="nt-online" id="nt-online"></div>
       </div>
@@ -394,6 +403,17 @@
     </div>
     <p class="muted small" id="home-oneway" hidden>다음엔 <b>왕복 승차권</b>으로 타 보세요. 돌아와서 후기를 남기면 소원 동전 10개를 드려요.</p>
     <button class="btn ghost wide" id="home-close">닫기</button>
+  </dialog>
+
+  <!-- 내 방 고르기 (시·도만, 기기에만 저장) -->
+  <dialog id="regiondlg" class="modal">
+    <h3>🏠 내 방은 어디쯤이에요?</h3>
+    <p class="muted small">시·도만 골라 주세요. 노선도에서 내 방부터 출발하고, 거리에 따라 기차·지하철·배로 가요. 고른 곳은 이 기기에만 저장돼요.</p>
+    <div class="region-grid" id="region-grid"></div>
+    <div class="btn-row">
+      <button type="button" class="btn ghost" id="region-clear">고르지 않을래요</button>
+      <button type="button" class="btn" id="region-close">닫기</button>
+    </div>
   </dialog>
 
   <!-- 별점 · 건의하기 -->
