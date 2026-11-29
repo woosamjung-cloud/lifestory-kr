@@ -3047,10 +3047,10 @@ export class Scene {
     const hidden = wx && (wx.sky >= 4 || wx.pty > 0);
     if (!this.planes) {
       this.planes = [];
-      this.nextPlane = nowMs + 30000 + Math.random() * 60000;
+      this.nextPlane = nowMs + 180000 + Math.random() * 180000; // 들어와서 3~6분 뒤 첫 비행기
     }
     if (nowMs > this.nextPlane) {
-      this.nextPlane = nowMs + 120000 + Math.random() * 180000; // 2~5분에 한 대
+      this.nextPlane = nowMs + 360000 + Math.random() * 360000; // 6~12분에 한 대 (드물게)
       if (!hidden && this.planes.length < 2) {
         const low = this.place === 'west' && Math.random() < 0.4; // 착륙하러 낮게
         const dir = Math.random() < 0.5 ? 1 : -1;
@@ -3062,6 +3062,7 @@ export class Scene {
           descend: low ? 0.12 : 0,
           s: low ? 1.6 : 0.8 + Math.random() * 0.35, // 낮을수록 크게
           trail: [],
+          contrail: Math.random() < 0.5, // 비행운은 절반 정도만
         });
       }
     }
@@ -3076,7 +3077,7 @@ export class Scene {
       const y = (pl.y + pl.descend * u) * horizonY;
       const ang = Math.atan2(pl.descend * horizonY, 1.3 * W) * pl.dir;
       // 비행운: 높이 나는 낮 비행기만, 뒤로 길게 남았다가 퍼지며 사라짐
-      const contrail = pl.descend === 0 && night < 0.6;
+      const contrail = pl.contrail && pl.descend === 0 && night < 0.6;
       if (fly && contrail && (!pl.trail.length || Math.abs(pl.trail[pl.trail.length - 1][0] - x) > 3)) pl.trail.push([x - pl.dir * k * 1.0, y, nowMs]); // 꼬리 뒤에서 시작
       if (contrail) {
         ctx.save();
@@ -3086,17 +3087,17 @@ export class Scene {
         for (let i = 0; i + 1 < pl.trail.length; i += CH) {
           const seg = pl.trail.slice(i, i + CH + 1);
           if (seg.length < 2) continue;
-          const age = (nowMs - seg[Math.floor(seg.length / 2)][2]) / 30000;
+          const age = (nowMs - seg[Math.floor(seg.length / 2)][2]) / 16000;
           if (age > 1) continue;
-          ctx.strokeStyle = sat > 0.3 ? `rgba(255,190,150,${(0.45 * (1 - age)).toFixed(3)})` : `rgba(255,255,255,${(0.55 * (1 - age) * (1 - night)).toFixed(3)})`;
-          ctx.lineWidth = k * (0.16 + age * 0.9); // 시간이 지나면 넓게 퍼짐
+          ctx.strokeStyle = sat > 0.3 ? `rgba(255,190,150,${(0.22 * (1 - age)).toFixed(3)})` : `rgba(255,255,255,${(0.26 * (1 - age) * (1 - night)).toFixed(3)})`;
+          ctx.lineWidth = k * (0.08 + age * 0.3); // 가늘게, 조금만 퍼짐
           ctx.lineJoin = 'round';
           ctx.beginPath();
           seg.forEach(([px, py], j) => (j ? ctx.lineTo(px, py + k * 0.05) : ctx.moveTo(px, py + k * 0.05)));
           ctx.stroke();
         }
         ctx.restore();
-        pl.trail = pl.trail.filter((p) => nowMs - p[2] < 30000);
+        pl.trail = pl.trail.filter((p) => nowMs - p[2] < 16000);
       }
       if (!fly) return pl.trail.length > 0;
       // 비행기 몸체 (오른쪽을 향함)
