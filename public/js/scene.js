@@ -3111,69 +3111,239 @@ export class Scene {
       const fade = clamp(u / 0.04) * clamp((1 - u) / 0.04);
       ctx.globalAlpha = fade;
       if (night < 0.8) {
-        const body = sat > 0.4 ? 'rgba(60,40,45,0.9)' : night > 0.4 ? 'rgba(40,45,65,0.9)' : '#e9ecf0';
-        const shade = sat > 0.4 ? 'rgba(40,25,30,0.9)' : night > 0.4 ? 'rgba(30,34,50,0.9)' : '#b9c0ca';
-        // 날개 (뒤로 젖힌 모양) — 먼 쪽 날개는 어둡게
-        ctx.fillStyle = shade;
-        ctx.beginPath();
-        ctx.moveTo(-0.1 * k, -0.05 * k);
-        ctx.lineTo(-0.75 * k, -0.85 * k);
-        ctx.lineTo(-0.5 * k, -0.85 * k);
-        ctx.lineTo(0.25 * k, -0.05 * k);
-        ctx.closePath();
-        ctx.fill();
-        // 동체
-        ctx.fillStyle = body;
-        ctx.beginPath();
-        ctx.moveTo(1.15 * k, 0);
-        ctx.quadraticCurveTo(1.05 * k, -0.16 * k, 0.7 * k, -0.15 * k);
-        ctx.lineTo(-0.95 * k, -0.11 * k);
-        ctx.lineTo(-1.15 * k, -0.02 * k);
-        ctx.lineTo(-0.95 * k, 0.1 * k);
-        ctx.lineTo(0.7 * k, 0.13 * k);
-        ctx.quadraticCurveTo(1.05 * k, 0.13 * k, 1.15 * k, 0);
-        ctx.closePath();
-        ctx.fill();
-        // 가까운 쪽 날개
-        ctx.beginPath();
-        ctx.moveTo(-0.05 * k, 0.05 * k);
-        ctx.lineTo(-0.6 * k, 0.8 * k);
-        ctx.lineTo(-0.35 * k, 0.8 * k);
-        ctx.lineTo(0.3 * k, 0.05 * k);
-        ctx.closePath();
-        ctx.fill();
-        // 꼬리 날개·수직 꼬리
-        ctx.beginPath();
-        ctx.moveTo(-0.8 * k, -0.1 * k);
-        ctx.lineTo(-1.08 * k, -0.48 * k);
-        ctx.lineTo(-0.95 * k, -0.48 * k);
-        ctx.lineTo(-0.65 * k, -0.1 * k);
-        ctx.closePath();
-        ctx.fill();
-        // 엔진 두 개
-        ctx.fillStyle = shade;
-        ctx.fillRect(-0.05 * k, 0.28 * k, 0.32 * k, 0.1 * k);
-        ctx.fillRect(-0.25 * k, -0.42 * k, 0.28 * k, 0.08 * k);
+        const warm = sat > 0.4;
+        const dim = !warm && night > 0.4;
+        const col = {
+          top: warm ? 'rgba(74,50,56,0.94)' : dim ? 'rgba(46,52,74,0.94)' : '#f6f8fb',
+          low: warm ? 'rgba(48,30,36,0.94)' : dim ? 'rgba(32,36,56,0.94)' : '#c2c9d3',
+          dark: warm ? 'rgba(30,18,24,0.96)' : dim ? 'rgba(20,22,38,0.96)' : '#6f7a88',
+          accent: warm ? 'rgba(40,24,30,0.96)' : dim ? 'rgba(26,30,48,0.96)' : '#41698f', // 꼬리 색 (로고 없이 단색)
+          rim: warm ? 'rgba(255,175,125,0.55)' : dim ? 'rgba(170,185,230,0.25)' : null,
+          day: !warm && !dim,
+        };
+        if (pl.descend) this.planeSide(ctx, k, col);
+        else this.planeBelow(ctx, k, col);
       }
-      // 밤·해 질 녘: 항공등 (왼쪽 빨강, 오른쪽 초록, 흰 섬광, 몸통 빨간 비콘)
+      // 낮게 내려오는 비행기: 밤엔 창문 불빛이 한 줄로
+      if (pl.descend && night > 0.3) {
+        ctx.fillStyle = `rgba(255,226,160,${(0.75 * night).toFixed(3)})`;
+        for (let wx2 = 0.82; wx2 > -0.78; wx2 -= 0.085) ctx.fillRect(wx2 * k, -0.06 * k, 0.035 * k, 0.04 * k);
+      }
+      // 밤·해 질 녘: 항공등 (날개 끝 빨강·초록, 꼬리 흰 섬광, 몸통 빨간 비콘)
       if (night > 0.2) {
         const blink = (nowMs / 1200) % 1 < 0.08;
         const beacon = (nowMs / 1600 + 0.5) % 1 < 0.1;
-        const dotL = (cx, cy, col, a) => {
-          ctx.fillStyle = col.replace('A', a.toFixed(3));
+        const dotL = (cx, cy, col, a, r = 1) => {
+          const rr = Math.max(1.4, k * 0.09) * r;
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr * 2.4);
+          g.addColorStop(0, col.replace('A', a.toFixed(3)));
+          g.addColorStop(0.4, col.replace('A', (a * 0.6).toFixed(3)));
+          g.addColorStop(1, col.replace('A', '0'));
+          ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(cx, cy, Math.max(1.4, k * 0.09), 0, Math.PI * 2);
+          ctx.arc(cx, cy, rr * 2.4, 0, Math.PI * 2);
           ctx.fill();
         };
-        dotL(-0.6 * k, 0.8 * k, 'rgba(255,70,60,A)', night);
-        dotL(-0.72 * k, -0.85 * k, 'rgba(80,255,140,A)', night * 0.8);
-        if (blink) dotL(-1.1 * k, 0, 'rgba(255,255,255,A)', night);
-        if (beacon) dotL(0.1 * k, -0.18 * k, 'rgba(255,60,50,A)', night);
-        if (pl.descend) dotL(1.1 * k, 0.05 * k, 'rgba(255,250,220,A)', night * 0.9); // 착륙등
+        if (pl.descend) {
+          dotL(-0.55 * k, 0.42 * k, 'rgba(255,70,60,A)', night);
+          if (blink) dotL(-1.33 * k, -0.06 * k, 'rgba(255,255,255,A)', night);
+          if (beacon) dotL(0.1 * k, -0.15 * k, 'rgba(255,60,50,A)', night);
+          // 착륙등: 앞으로 은은하게 번지는 빛 (네모 없이)
+          dotL(1.2 * k, 0.12 * k, 'rgba(255,250,225,A)', night * 0.95, 1.6);
+          const cone = ctx.createRadialGradient(1.2 * k, 0.12 * k, 0, 1.2 * k, 0.12 * k, 3.2 * k);
+          cone.addColorStop(0, `rgba(255,248,220,${(0.22 * night).toFixed(3)})`);
+          cone.addColorStop(1, 'rgba(255,248,220,0)');
+          ctx.fillStyle = cone;
+          ctx.beginPath();
+          ctx.moveTo(1.2 * k, 0.12 * k);
+          ctx.arc(1.2 * k, 0.12 * k, 3.2 * k, -0.12, 0.32);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          const f = 0.6;
+          dotL(-0.58 * k, 1.2 * f * k, 'rgba(255,70,60,A)', night);
+          dotL(-0.58 * k, -1.2 * f * k, 'rgba(80,255,140,A)', night * 0.85);
+          if (blink) {
+            dotL(-1.26 * k, 0, 'rgba(255,255,255,A)', night);
+            dotL(-0.6 * k, 1.2 * f * k, 'rgba(255,255,255,A)', night * 0.8, 0.8);
+            dotL(-0.6 * k, -1.2 * f * k, 'rgba(255,255,255,A)', night * 0.8, 0.8);
+          }
+          if (beacon) dotL(0.05 * k, 0, 'rgba(255,60,50,A)', night);
+        }
       }
       ctx.restore();
       return true;
     });
+  }
+
+  // 높이 나는 여객기를 땅에서 올려다본 모양 (코는 +x). 뒤로 젖힌 날개·엔진 두 개·꼬리날개·윙렛
+  planeBelow(ctx, k, col) {
+    const f = 0.6; // 비스듬히 보여 날개 폭을 조금 줄임
+    const Y = (v) => v * f * k;
+    const sym = (pts) => {
+      // 위·아래(좌우 날개) 대칭 도형
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, Y(y)) : ctx.moveTo(x * k, Y(y))));
+      for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i][0] * k, -Y(pts[i][1]));
+      ctx.closePath();
+    };
+    // 주날개
+    const wg = ctx.createLinearGradient(0, -Y(1.2), 0, Y(1.2));
+    wg.addColorStop(0, col.low);
+    wg.addColorStop(0.5, col.top);
+    wg.addColorStop(1, col.low);
+    ctx.fillStyle = wg;
+    sym([[-0.32, 0.12], [-0.2, 0.5], [-0.62, 1.2], [-0.44, 1.2], [0.26, 0.12]]);
+    ctx.fill();
+    // 날개 끝 윙렛
+    ctx.strokeStyle = col.accent;
+    ctx.lineWidth = Math.max(1, k * 0.05);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-0.45 * k, Y(1.2));
+    ctx.lineTo(-0.63 * k, Y(1.22));
+    ctx.moveTo(-0.45 * k, -Y(1.2));
+    ctx.lineTo(-0.63 * k, -Y(1.22));
+    ctx.stroke();
+    // 꼬리 수평날개
+    ctx.fillStyle = col.low;
+    sym([[-1.14, 0.06], [-1.24, 0.48], [-1.14, 0.48], [-0.86, 0.06]]);
+    ctx.fill();
+    // 엔진 (날개 밑, 앞으로 튀어나옴)
+    for (const s of [1, -1]) {
+      const ey = s * Y(0.5);
+      const eg = ctx.createLinearGradient(0, ey - 0.07 * k, 0, ey + 0.07 * k);
+      eg.addColorStop(0, col.low);
+      eg.addColorStop(0.45, col.top);
+      eg.addColorStop(1, col.dark);
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.ellipse(0.05 * k, ey, 0.2 * k, 0.07 * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = col.dark;
+      ctx.beginPath();
+      ctx.ellipse(0.24 * k, ey, 0.025 * k, 0.055 * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 동체 (둥근 원통처럼 가운데가 밝게)
+    const bg = ctx.createLinearGradient(0, -0.11 * k, 0, 0.11 * k);
+    bg.addColorStop(0, col.low);
+    bg.addColorStop(0.42, col.top);
+    bg.addColorStop(1, col.dark);
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(1.28 * k, 0);
+    ctx.bezierCurveTo(1.25 * k, -0.09 * k, 1.05 * k, -0.11 * k, 0.85 * k, -0.11 * k);
+    ctx.lineTo(-0.8 * k, -0.1 * k);
+    ctx.quadraticCurveTo(-1.18 * k, -0.06 * k, -1.3 * k, -0.015 * k);
+    ctx.lineTo(-1.3 * k, 0.015 * k);
+    ctx.quadraticCurveTo(-1.18 * k, 0.06 * k, -0.8 * k, 0.1 * k);
+    ctx.lineTo(0.85 * k, 0.11 * k);
+    ctx.bezierCurveTo(1.05 * k, 0.11 * k, 1.25 * k, 0.09 * k, 1.28 * k, 0);
+    ctx.closePath();
+    ctx.fill();
+    if (col.rim) {
+      // 노을·달빛 테두리
+      ctx.strokeStyle = col.rim;
+      ctx.lineWidth = Math.max(0.8, k * 0.03);
+      ctx.stroke();
+    }
+    if (col.day) {
+      // 햇빛 반짝임 (부드러운 점)
+      const gl = ctx.createRadialGradient(0.55 * k, -0.03 * k, 0, 0.55 * k, -0.03 * k, 0.35 * k);
+      gl.addColorStop(0, 'rgba(255,255,255,0.85)');
+      gl.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gl;
+      ctx.beginPath();
+      ctx.ellipse(0.55 * k, -0.03 * k, 0.35 * k, 0.06 * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 낮게 내려오는 여객기 옆모습 (코는 +x): 창문 줄·조종석 창·색 있는 꼬리(로고 없음)·엔진·내린 바퀴
+  planeSide(ctx, k, col) {
+    const P = (pts) => {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k)));
+      ctx.closePath();
+    };
+    // 먼 쪽 날개·꼬리날개 (동체 뒤라 어둡게)
+    ctx.fillStyle = col.dark;
+    P([[0.18, -0.02], [-0.32, -0.24], [-0.44, -0.24], [-0.18, -0.02]]);
+    ctx.fill();
+    P([[-1.02, -0.06], [-1.36, -0.2], [-1.3, -0.05]]);
+    ctx.fill();
+    // 바퀴 (착륙하려고 내림)
+    ctx.strokeStyle = col.dark;
+    ctx.lineWidth = Math.max(1, k * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(-0.05 * k, 0.12 * k);
+    ctx.lineTo(-0.05 * k, 0.3 * k);
+    ctx.moveTo(0.98 * k, 0.12 * k);
+    ctx.lineTo(0.98 * k, 0.27 * k);
+    ctx.stroke();
+    ctx.fillStyle = col.dark;
+    for (const [wx, wy, r] of [[-0.1, 0.32, 0.055], [0.0, 0.32, 0.055], [0.98, 0.29, 0.045]]) {
+      ctx.beginPath();
+      ctx.arc(wx * k, wy * k, r * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 동체
+    const bg = ctx.createLinearGradient(0, -0.14 * k, 0, 0.14 * k);
+    bg.addColorStop(0, col.top);
+    bg.addColorStop(0.55, col.top);
+    bg.addColorStop(1, col.low);
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(1.34 * k, 0.05 * k);
+    ctx.bezierCurveTo(1.33 * k, -0.06 * k, 1.18 * k, -0.13 * k, 0.92 * k, -0.135 * k);
+    ctx.lineTo(-0.8 * k, -0.135 * k);
+    ctx.lineTo(-1.3 * k, -0.1 * k);
+    ctx.lineTo(-1.36 * k, -0.05 * k);
+    ctx.quadraticCurveTo(-1.0 * k, 0.04 * k, -0.55 * k, 0.13 * k);
+    ctx.lineTo(0.95 * k, 0.135 * k);
+    ctx.bezierCurveTo(1.2 * k, 0.135 * k, 1.32 * k, 0.11 * k, 1.34 * k, 0.05 * k);
+    ctx.closePath();
+    ctx.fill();
+    if (col.rim) {
+      ctx.strokeStyle = col.rim;
+      ctx.lineWidth = Math.max(0.8, k * 0.025);
+      ctx.stroke();
+    }
+    // 수직 꼬리날개 (단색, 로고 없음)
+    ctx.fillStyle = col.accent;
+    P([[-0.78, -0.13], [-1.16, -0.64], [-1.33, -0.64], [-1.3, -0.1]]);
+    ctx.fill();
+    if (col.day) {
+      // 옆줄 무늬·창문·조종석 창
+      ctx.fillStyle = col.accent;
+      ctx.globalAlpha *= 0.85;
+      ctx.fillRect(-1.1 * k, 0.02 * k, 2.2 * k, Math.max(1, 0.025 * k));
+      ctx.globalAlpha /= 0.85;
+      ctx.fillStyle = '#4b5a6c';
+      for (let wx = 0.82; wx > -0.78; wx -= 0.085) ctx.fillRect(wx * k, -0.06 * k, 0.035 * k, 0.04 * k);
+      P([[1.08, -0.07], [1.22, -0.07], [1.27, -0.035], [1.1, -0.035]]);
+      ctx.fill();
+    }
+    // 가까운 쪽 날개
+    const wg = ctx.createLinearGradient(0, 0.05 * k, 0, 0.45 * k);
+    wg.addColorStop(0, col.top);
+    wg.addColorStop(1, col.low);
+    ctx.fillStyle = wg;
+    P([[0.32, 0.06], [-0.46, 0.42], [-0.62, 0.42], [-0.26, 0.08]]);
+    ctx.fill();
+    // 엔진
+    const eg = ctx.createLinearGradient(0, 0.15 * k, 0, 0.33 * k);
+    eg.addColorStop(0, col.top);
+    eg.addColorStop(1, col.dark);
+    ctx.fillStyle = eg;
+    ctx.beginPath();
+    ctx.ellipse(0.06 * k, 0.24 * k, 0.22 * k, 0.085 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = col.dark;
+    ctx.beginPath();
+    ctx.ellipse(0.27 * k, 0.24 * k, 0.025 * k, 0.07 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // 빛내림: 해가 구름 사이로 비칠 때 부채꼴로 퍼지는 빛줄기 (아주 은은하게 숨 쉬듯)
