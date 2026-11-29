@@ -3070,7 +3070,7 @@ export class Scene {
     const sat = this.sat || 0;
     this.planes = this.planes.filter((pl) => {
       const u = (nowMs - pl.t0) / pl.dur;
-      if (u > 1.6) return false; // 비행운이 다 흩어질 때까지 남김
+      if (u > 4) return false; // 비행운이 다 흩어질 때까지 남김
       const k = Math.max(11, this.H * 0.016) * pl.s;
       const fly = u <= 1;
       const x = pl.dir > 0 ? -0.15 * W + u * 1.3 * W : 1.15 * W - u * 1.3 * W;
@@ -3087,17 +3087,20 @@ export class Scene {
         for (let i = 0; i + 1 < pl.trail.length; i += CH) {
           const seg = pl.trail.slice(i, i + CH + 1);
           if (seg.length < 2) continue;
-          const age = (nowMs - seg[Math.floor(seg.length / 2)][2]) / 16000;
+          // 비행운은 하늘 그 자리에 남아 2분쯤 천천히 퍼지며 흐려짐 (비행기를 따라가지 않음), 바람에 아주 조금 밀림
+          const age = (nowMs - seg[Math.floor(seg.length / 2)][2]) / 120000;
           if (age > 1) continue;
-          ctx.strokeStyle = sat > 0.3 ? `rgba(255,190,150,${(0.22 * (1 - age)).toFixed(3)})` : `rgba(255,255,255,${(0.26 * (1 - age) * (1 - night)).toFixed(3)})`;
-          ctx.lineWidth = k * (0.08 + age * 0.3); // 가늘게, 조금만 퍼짐
+          const fadeA = age < 0.15 ? 1 : 1 - ((age - 0.15) / 0.85) ** 1.4;
+          ctx.strokeStyle = sat > 0.3 ? `rgba(255,190,150,${(0.22 * fadeA).toFixed(3)})` : `rgba(255,255,255,${(0.26 * fadeA * (1 - night)).toFixed(3)})`;
+          ctx.lineWidth = k * (0.08 + age * 0.55); // 가늘게 시작해 천천히 넓어짐
           ctx.lineJoin = 'round';
+          const drift = age * 120 * (this.windDir ? this.windDir() : 1) * 0.15;
           ctx.beginPath();
-          seg.forEach(([px, py], j) => (j ? ctx.lineTo(px, py + k * 0.05) : ctx.moveTo(px, py + k * 0.05)));
+          seg.forEach(([px, py], j) => (j ? ctx.lineTo(px + drift, py + k * 0.05) : ctx.moveTo(px + drift, py + k * 0.05)));
           ctx.stroke();
         }
         ctx.restore();
-        pl.trail = pl.trail.filter((p) => nowMs - p[2] < 16000);
+        pl.trail = pl.trail.filter((p) => nowMs - p[2] < 120000);
       }
       if (!fly) return pl.trail.length > 0;
       // 비행기 몸체 (오른쪽을 향함)
