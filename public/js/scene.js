@@ -759,6 +759,7 @@ export class Scene {
       ctx.globalAlpha = 1;
     }
     this.drawSunRays(ctx, sun, e, cover, horizonY, nowMs);
+    this.drawPlanes(ctx, nowMs, light, wx, horizonY, sun);
 
     // 해
     const sunR = sun.r;
@@ -3037,6 +3038,138 @@ export class Scene {
         ctx.fill();
       }
     }
+  }
+
+  // 가끔 하늘을 가로지르는 비행기: 낮엔 하얀 비행운을 남기고, 밤엔 깜빡이는 항공등만.
+  // 정서진은 인천공항이 가까워 가끔 낮게 내려가는 비행기. 흐리거나 비 오면 구름에 가려 안 보임
+  drawPlanes(ctx, nowMs, light, wx, horizonY, sun) {
+    const W = this.W;
+    const hidden = wx && (wx.sky >= 4 || wx.pty > 0);
+    if (!this.planes) {
+      this.planes = [];
+      this.nextPlane = nowMs + 30000 + Math.random() * 60000;
+    }
+    if (nowMs > this.nextPlane) {
+      this.nextPlane = nowMs + 120000 + Math.random() * 180000; // 2~5분에 한 대
+      if (!hidden && this.planes.length < 2) {
+        const low = this.place === 'west' && Math.random() < 0.4; // 착륙하러 낮게
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.planes.push({
+          t0: nowMs,
+          dur: (low ? 38 : 60 + Math.random() * 30) * 1000,
+          dir,
+          y: low ? 0.55 + Math.random() * 0.1 : 0.12 + Math.random() * 0.28,
+          descend: low ? 0.12 : 0,
+          s: low ? 1.6 : 0.8 + Math.random() * 0.35, // 낮을수록 크게
+          trail: [],
+        });
+      }
+    }
+    const night = clamp(1 - light / 0.3);
+    const sat = this.sat || 0;
+    this.planes = this.planes.filter((pl) => {
+      const u = (nowMs - pl.t0) / pl.dur;
+      if (u > 1.6) return false; // 비행운이 다 흩어질 때까지 남김
+      const k = Math.max(11, this.H * 0.016) * pl.s;
+      const fly = u <= 1;
+      const x = pl.dir > 0 ? -0.15 * W + u * 1.3 * W : 1.15 * W - u * 1.3 * W;
+      const y = (pl.y + pl.descend * u) * horizonY;
+      const ang = Math.atan2(pl.descend * horizonY, 1.3 * W) * pl.dir;
+      // 비행운: 높이 나는 낮 비행기만, 뒤로 길게 남았다가 퍼지며 사라짐
+      const contrail = pl.descend === 0 && night < 0.6;
+      if (fly && contrail && (!pl.trail.length || Math.abs(pl.trail[pl.trail.length - 1][0] - x) > 3)) pl.trail.push([x - pl.dir * k * 1.0, y, nowMs]); // 꼬리 뒤에서 시작
+      if (contrail) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        // 몇 토막으로 나눠 한 번에 그어 매끈하게 (토막마다 나이에 따라 굵기·진하기)
+        const CH = 6;
+        for (let i = 0; i + 1 < pl.trail.length; i += CH) {
+          const seg = pl.trail.slice(i, i + CH + 1);
+          if (seg.length < 2) continue;
+          const age = (nowMs - seg[Math.floor(seg.length / 2)][2]) / 30000;
+          if (age > 1) continue;
+          ctx.strokeStyle = sat > 0.3 ? `rgba(255,190,150,${(0.45 * (1 - age)).toFixed(3)})` : `rgba(255,255,255,${(0.55 * (1 - age) * (1 - night)).toFixed(3)})`;
+          ctx.lineWidth = k * (0.16 + age * 0.9); // 시간이 지나면 넓게 퍼짐
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          seg.forEach(([px, py], j) => (j ? ctx.lineTo(px, py + k * 0.05) : ctx.moveTo(px, py + k * 0.05)));
+          ctx.stroke();
+        }
+        ctx.restore();
+        pl.trail = pl.trail.filter((p) => nowMs - p[2] < 30000);
+      }
+      if (!fly) return pl.trail.length > 0;
+      // 비행기 몸체 (오른쪽을 향함)
+      ctx.save();
+      ctx.translate(x, y);
+      if (pl.dir < 0) ctx.scale(-1, 1);
+      ctx.rotate(ang * pl.dir);
+      const fade = clamp(u / 0.04) * clamp((1 - u) / 0.04);
+      ctx.globalAlpha = fade;
+      if (night < 0.8) {
+        const body = sat > 0.4 ? 'rgba(60,40,45,0.9)' : night > 0.4 ? 'rgba(40,45,65,0.9)' : '#e9ecf0';
+        const shade = sat > 0.4 ? 'rgba(40,25,30,0.9)' : night > 0.4 ? 'rgba(30,34,50,0.9)' : '#b9c0ca';
+        // 날개 (뒤로 젖힌 모양) — 먼 쪽 날개는 어둡게
+        ctx.fillStyle = shade;
+        ctx.beginPath();
+        ctx.moveTo(-0.1 * k, -0.05 * k);
+        ctx.lineTo(-0.75 * k, -0.85 * k);
+        ctx.lineTo(-0.5 * k, -0.85 * k);
+        ctx.lineTo(0.25 * k, -0.05 * k);
+        ctx.closePath();
+        ctx.fill();
+        // 동체
+        ctx.fillStyle = body;
+        ctx.beginPath();
+        ctx.moveTo(1.15 * k, 0);
+        ctx.quadraticCurveTo(1.05 * k, -0.16 * k, 0.7 * k, -0.15 * k);
+        ctx.lineTo(-0.95 * k, -0.11 * k);
+        ctx.lineTo(-1.15 * k, -0.02 * k);
+        ctx.lineTo(-0.95 * k, 0.1 * k);
+        ctx.lineTo(0.7 * k, 0.13 * k);
+        ctx.quadraticCurveTo(1.05 * k, 0.13 * k, 1.15 * k, 0);
+        ctx.closePath();
+        ctx.fill();
+        // 가까운 쪽 날개
+        ctx.beginPath();
+        ctx.moveTo(-0.05 * k, 0.05 * k);
+        ctx.lineTo(-0.6 * k, 0.8 * k);
+        ctx.lineTo(-0.35 * k, 0.8 * k);
+        ctx.lineTo(0.3 * k, 0.05 * k);
+        ctx.closePath();
+        ctx.fill();
+        // 꼬리 날개·수직 꼬리
+        ctx.beginPath();
+        ctx.moveTo(-0.8 * k, -0.1 * k);
+        ctx.lineTo(-1.08 * k, -0.48 * k);
+        ctx.lineTo(-0.95 * k, -0.48 * k);
+        ctx.lineTo(-0.65 * k, -0.1 * k);
+        ctx.closePath();
+        ctx.fill();
+        // 엔진 두 개
+        ctx.fillStyle = shade;
+        ctx.fillRect(-0.05 * k, 0.28 * k, 0.32 * k, 0.1 * k);
+        ctx.fillRect(-0.25 * k, -0.42 * k, 0.28 * k, 0.08 * k);
+      }
+      // 밤·해 질 녘: 항공등 (왼쪽 빨강, 오른쪽 초록, 흰 섬광, 몸통 빨간 비콘)
+      if (night > 0.2) {
+        const blink = (nowMs / 1200) % 1 < 0.08;
+        const beacon = (nowMs / 1600 + 0.5) % 1 < 0.1;
+        const dotL = (cx, cy, col, a) => {
+          ctx.fillStyle = col.replace('A', a.toFixed(3));
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(1.4, k * 0.09), 0, Math.PI * 2);
+          ctx.fill();
+        };
+        dotL(-0.6 * k, 0.8 * k, 'rgba(255,70,60,A)', night);
+        dotL(-0.72 * k, -0.85 * k, 'rgba(80,255,140,A)', night * 0.8);
+        if (blink) dotL(-1.1 * k, 0, 'rgba(255,255,255,A)', night);
+        if (beacon) dotL(0.1 * k, -0.18 * k, 'rgba(255,60,50,A)', night);
+        if (pl.descend) dotL(1.1 * k, 0.05 * k, 'rgba(255,250,220,A)', night * 0.9); // 착륙등
+      }
+      ctx.restore();
+      return true;
+    });
   }
 
   // 빛내림: 해가 구름 사이로 비칠 때 부채꼴로 퍼지는 빛줄기 (아주 은은하게 숨 쉬듯)
