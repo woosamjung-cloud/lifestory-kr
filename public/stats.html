@@ -40,13 +40,23 @@
     th { color: var(--muted); font-weight: 400; font-size: 13px; }
     tr:last-child td { border-bottom: none; }
     .note { color: var(--muted); font-size: 12.5px; line-height: 1.6; margin-top: 16px; }
+    html, body { overscroll-behavior-y: contain; }
+    #ptr { position: fixed; left: 0; right: 0; top: 0; height: 56px; display: flex; gap: 8px; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 14px; transform: translateY(-56px); opacity: 0; pointer-events: none; z-index: 5; }
+    #ptr-i { display: inline-block; transition: transform .2s; font-size: 18px; }
+    #ptr.ready #ptr-i { transform: rotate(180deg); }
+    #ptr.busy #ptr-i { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    main { transition: transform .25s ease; }
+    main.pulling { transition: none; }
     .empty { padding: 18px; color: var(--muted); text-align: center; }
   </style>
 </head>
 <body>
+<div id="ptr" aria-hidden="true"><span id="ptr-i">↓</span><span id="ptr-t">당기면 새로고침</span></div>
 <main>
   <h1>🌅 이불특급열차 현황판</h1>
-  <div class="sub"><span class="dot" id="dot"></span><span id="updated">불러오는 중…</span><span>· 10초마다 새로고침</span></div>
+  <div class="sub"><span class="dot" id="dot"></span><span id="updated">불러오는 중…</span><span>· 10초마다 자동 갱신 · 화면을 아래로 당기면 바로 갱신</span></div>
 
   <h2>지금</h2>
   <div class="grid">
@@ -54,6 +64,7 @@
     <div class="tile east"><div class="k">정동진 해돋이</div><div class="v" id="east-seated">-</div><div class="h" id="east-meta"></div></div>
     <div class="tile west"><div class="k">정서진 해넘이</div><div class="v" id="west-seated">-</div><div class="h" id="west-meta"></div></div>
     <div class="tile"><div class="k">누적 매출 (실결제)</div><div class="v" id="sales">-</div><div class="h" id="sales-meta"></div></div>
+    <div class="tile"><div class="k">별점</div><div class="v" id="fb">-</div><div class="h" id="fb-meta"></div></div>
   </div>
 
   <h2>오늘</h2>
@@ -74,61 +85,6 @@
     정동진·정서진 칸의 "와!"와 "함께 본 사람"은 지금 진행 중인(또는 다음) 해돋이·해넘이 기준입니다.
   </p>
 </main>
-<script>
-  const fmt = (n) => (n ?? 0).toLocaleString('ko-KR');
-  const $ = (id) => document.getElementById(id);
-  const FIELDS = [
-    ['visitors', '방문 기기'], ['peak', '최대 동시 접속'], ['wish', '동전 소원'], ['item', '아이템 사용'], ['ticket', '승차권 발급'], ['card', '인증 카드'],
-    ['save', '저장·공유'], ['cheer', '와! 함성'], ['ritual', '풍등·유리병 편지'], ['preview', '미리보기'], ['musiclink', '음원 링크'],
-  ];
-  function tiles(el, obj) {
-    el.innerHTML = '';
-    for (const [k, label] of FIELDS) {
-      const d = document.createElement('div');
-      d.className = 'tile';
-      d.innerHTML = `<div class="k">${label}</div><div class="v">${fmt(obj?.[k])}</div>`;
-      el.append(d);
-    }
-  }
-  function eventLabel(key) {
-    if (!key) return '';
-    const [y, m, d] = key.split('-');
-    return `${Number(m)}/${Number(d)}`;
-  }
-  async function load() {
-    try {
-      const r = await fetch('api/stats', { cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status);
-      const s = await r.json();
-      $('dot').classList.remove('off');
-      $('updated').textContent = '마지막 갱신 ' + new Date(s.now).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' });
-      $('online').textContent = fmt(s.online);
-      $('seats').textContent = `장소마다 ${fmt(s.seats)}석`;
-      for (const k of ['east', 'west']) {
-        const l = s.live[k];
-        $(k + '-seated').textContent = fmt(l.seated);
-        $(k + '-meta').textContent = `대기 ${fmt(l.waiting)} · ${eventLabel(l.eventKey)} 와! ${fmt(l.cheers)} · 함께 본 사람 ${fmt(l.witnesses)}`;
-      }
-      tiles($('today'), s.days[0] && s.days[0].date === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) ? s.days[0] : {});
-      tiles($('total'), s.total);
-      if (s.shop) {
-        $('sales').textContent = fmt(s.shop.sales) + '원';
-        $('sales-meta').textContent = `결제 ${fmt(s.shop.orders)}건 · 구매 기기 ${fmt(s.shop.accounts)}대 (테스트 결제 제외)`;
-      }
-      const tb = $('days');
-      tb.innerHTML = s.days.length ? '' : '<tr><td colspan="8" class="empty">아직 기록이 없어요</td></tr>';
-      for (const d of s.days) {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${d.date}</td>` + ['visitors', 'peak', 'ticket', 'card', 'save', 'cheer', 'ritual'].map((f) => `<td>${fmt(d[f])}</td>`).join('');
-        tb.append(tr);
-      }
-    } catch (e) {
-      $('dot').classList.add('off');
-      $('updated').textContent = '서버에 연결할 수 없어요 (잠시 후 다시 시도)';
-    }
-  }
-  load();
-  setInterval(load, 10000);
-</script>
+<script src="js/stats.js" defer></script>
 </body>
 </html>
