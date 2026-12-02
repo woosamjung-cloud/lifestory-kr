@@ -22,6 +22,7 @@ import { t, tOr, getLang, setLang, applyI18n, startAutoTranslate, LANGS, L } fro
 import { COUNTRIES, DESTINATIONS } from './countries.js';
 import { Ambience } from './ambience.js';
 import { Music } from './music.js';
+import { isIOS, isStandalone, pushSupported, canInstall, onInstallChange, promptInstall, setAlerts, resyncAlerts } from './notify.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -701,6 +702,7 @@ function refreshPicker() {
 
 function show(screen) {
   state.screen = screen;
+  if (screen !== 'home') $('a2hs').hidden = true;
   for (const id of ['home', 'ticket', 'ride']) $(id).classList.toggle('active', id === screen);
   $('queue').hidden = !(screen === 'ride' && state.queuePos);
 }
@@ -1116,6 +1118,81 @@ $('feedback-form').addEventListener('submit', async (e) => {
   $('feedbackdlg').close();
   toast('💌 소중한 말씀 고마워요. 꼭 읽고 반영할게요');
 });
+
+// ---------- 잠금화면 알림 · 홈 화면에 놓기 ----------
+function openNotify() {
+  const places = store.get('alerts', []);
+  $('nt-east').checked = places.includes('east');
+  $('nt-west').checked = places.includes('west');
+  const needInstall = isIOS && !isStandalone();
+  $('nt-ios').hidden = !needInstall;
+  $('nt-install').hidden = !(canInstall() && !isStandalone());
+  const st = $('nt-status');
+  st.hidden = true;
+  if (!needInstall && !pushSupported()) {
+    st.hidden = false;
+    st.textContent = '이 브라우저는 알림을 지원하지 않아요. 크롬이나 사파리에서 열어 주세요.';
+  } else if (!needInstall && pushSupported() && Notification.permission === 'denied') {
+    st.hidden = false;
+    st.textContent = '알림이 막혀 있어요. 휴대폰(브라우저) 설정에서 이 사이트 알림을 허용해 주세요.';
+  }
+  $('notifydlg').showModal();
+}
+$('menu-notify').addEventListener('click', () => {
+  $('menu').close();
+  openNotify();
+});
+$('nt-close').addEventListener('click', () => $('notifydlg').close());
+$('nt-install').addEventListener('click', async () => {
+  const r = await promptInstall();
+  $('nt-install').hidden = true;
+  if (r === 'accepted') toast('🚂 홈 화면에 이불특급열차를 놓았어요');
+});
+$('nt-save').addEventListener('click', async () => {
+  const places = ['east', 'west'].filter((k) => $('nt-' + k).checked);
+  $('nt-save').disabled = true;
+  const r = await setAlerts(places);
+  $('nt-save').disabled = false;
+  if (r.ok) {
+    store.set('alerts', places);
+    $('notifydlg').close();
+    toast(places.length ? `🔔 ${places.map((k) => (k === 'east' ? '해돋이' : '해넘이')).join('·')} 10분 전에 알려 드릴게요` : '🔕 알림을 껐어요');
+    return;
+  }
+  if (r.error === 'ios-install') return toast('📱 먼저 홈 화면에 추가한 뒤, 그 아이콘으로 열어서 켜 주세요');
+  if (r.error === 'denied') return toast('알림이 허용되지 않았어요. 설정에서 이 사이트 알림을 켜 주세요');
+  if (r.error === 'unsupported') return toast('이 브라우저는 알림을 지원하지 않아요');
+  toast(r.message || '잠시 후 다시 시도해 주세요');
+});
+// 두 번째 방문부터 아래쪽에 '홈 화면에 놓기' 안내 (홈 화면에서 연 경우엔 안 보임, 닫으면 2주 쉼)
+const visits = store.get('visits', 0) + 1;
+store.set('visits', visits);
+function maybeA2hs() {
+  const quiet = Date.now() - store.get('a2hsHide', 0) < 14 * 86400000;
+  const can = canInstall() || (isIOS && !isStandalone());
+  $('a2hs').hidden = !(visits >= 2 && !isStandalone() && !quiet && can && state.screen === 'home');
+}
+onInstallChange(maybeA2hs);
+setTimeout(maybeA2hs, 2500);
+$('a2hs-x').addEventListener('click', () => {
+  store.set('a2hsHide', Date.now());
+  $('a2hs').hidden = true;
+});
+$('a2hs-go').addEventListener('click', async () => {
+  $('a2hs').hidden = true;
+  const r = await promptInstall();
+  if (r === 'accepted') toast('🚂 홈 화면에 이불특급열차를 놓았어요');
+  else if (r === 'ios') openNotify();
+  else store.set('a2hsHide', Date.now());
+});
+resyncAlerts(store.get('alerts', []));
+// 알림을 눌러 들어오면(?go=east) 그 장소 승차권을 바로 골라 둠
+if (['east', 'west'].includes(params.get('go'))) {
+  setTimeout(() => {
+    const b = document.querySelector(`.dest-ticket[data-place="${params.get('go')}"]`);
+    if (b) b.click();
+  }, 300);
+}
 
 $('menu-station').addEventListener('click', () => {
   $('menu').close();

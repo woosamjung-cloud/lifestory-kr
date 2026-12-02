@@ -13,6 +13,7 @@ import { WebSocketServer } from 'ws';
 import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
+import * as push from './push.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -980,6 +981,24 @@ function route(req, res) {
       .catch(() => go('/?loginerr=1'));
     return;
   }
+  // 잠금화면 알림 (해돋이·해넘이 10분 전)
+  if (url.pathname.startsWith('/api/push/')) {
+    const r2 = url.pathname.slice('/api/push/'.length);
+    if (req.method === 'GET' && r2 === 'key') return json(res, 200, { key: push.publicKey(), lead: push.LEAD_MIN });
+    if (req.method !== 'POST' || !['subscribe', 'unsubscribe'].includes(r2)) return json(res, 404, { error: '없는 주소예요' });
+    const ip = clientIp(req);
+    const hits = (postHits.get(ip) || 0) + 1;
+    postHits.set(ip, hits);
+    if (hits > POST_LIMIT) return json(res, 429, { error: '잠시 후 다시 시도해 주세요' });
+    readJson(req)
+      .then((body) => {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, 400, { error: '잘못된 요청이에요' });
+        const r = r2 === 'subscribe' ? push.subscribe(body) : push.unsubscribe(body);
+        json(res, r.error ? 400 : 200, r);
+      })
+      .catch(() => json(res, 500, { error: '서버 오류' }));
+    return;
+  }
   if (url.pathname === '/api/feedback') {
     if (req.method === 'POST') {
       const ip = clientIp(req);
@@ -1035,7 +1054,7 @@ function route(req, res) {
     );
     res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
     const fb = counts.feedback || { n: 0, sum: 0, rated: 0 };
-    res.end(JSON.stringify({ now: new Date().toISOString(), online: clients.size, seats: SEATS, live, total, shop: shop.shopStats(), feedback: { count: fb.n, stars: fb.rated ? Math.round((fb.sum / fb.rated) * 10) / 10 : null, rated: fb.rated }, days: days.map((k) => ({ date: k, ...counts.daily[k] })) }));
+    res.end(JSON.stringify({ now: new Date().toISOString(), online: clients.size, seats: SEATS, live, total, shop: shop.shopStats(), push: push.pushCount(), feedback: { count: fb.n, stars: fb.rated ? Math.round((fb.sum / fb.rated) * 10) / 10 : null, rated: fb.rated }, days: days.map((k) => ({ date: k, ...counts.daily[k] })) }));
     return;
   }
   if (url.pathname === '/healthz') {
@@ -1231,6 +1250,7 @@ setInterval(() => {
 function shutdown() {
   countsDirty = true;
   saveCounts();
+  push.savePush();
   shop.saveShop(true);
   process.exit(0);
 }
@@ -1241,6 +1261,7 @@ process.on('uncaughtException', (err) => {
     countsDirty = true;
     saveCounts();
     shop.saveShop(true);
+    push.savePush();
   } catch {
     /* 저장 실패 */
   }
@@ -1251,6 +1272,30 @@ process.on('SIGTERM', shutdown);
 
 startWeather();
 shop.initShop(DATA_DIR);
+push.initPush(DATA_DIR);
+
+// 1분마다: 해돋이·해넘이 10분 전이면 알림 신청한 손님에게 잠금화면 알림
+function pushMessage(place, ev) {
+  const p = PLACES[place];
+  const title = ev.special ? `✨ ${ev.special} ${push.LEAD_MIN}분 전` : `${place === 'east' ? '🌅' : '🌇'} ${p.name} ${p.eventName} ${push.LEAD_MIN}분 전`;
+  return { title, body: '이불 밖은 추우니까, 이불특급열차 출발합니데이! 눌러서 바로 탑승', url: `/?go=${place}`, tag: ev.key };
+}
+let pushBusy = false;
+setInterval(() => {
+  if (pushBusy) return;
+  pushBusy = true;
+  const now = new Date();
+  const events = Object.fromEntries(push.PUSH_PLACES.map((p) => [p, nextEventAt(p, now)]));
+  push
+    .tick(events, now, { subject: process.env.PUBLIC_URL || 'https://bangguseok-haedoti.onrender.com', message: pushMessage })
+    .then((n) => n && console.log(`잠금화면 알림 ${n}건 보냄`))
+    .catch((err) => console.error('알림 보내기 오류:', err && err.message))
+    .finally(() => {
+      pushBusy = false;
+      push.savePush();
+    });
+}, 60000).unref();
+setInterval(() => push.savePush(), 30000).unref();
 
 server.listen(PORT, () => {
   console.log(`방구석 해돋이호 운행 시작: http://localhost:${PORT}  (방마다 좌석 ${SEATS}석)`);

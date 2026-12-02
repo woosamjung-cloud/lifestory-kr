@@ -217,6 +217,7 @@
     <button class="btn wide" id="menu-shop">🎁 상점 · 내 아이템</button>
     <button class="btn wide" id="menu-nick">🙂 별명 · 이름표</button>
     <button class="btn wide" id="menu-music" hidden>🎵 우리 음악</button>
+    <button class="btn wide" id="menu-notify">🔔 해돋이·해넘이 알림 · 홈 화면에 놓기</button>
     <button class="btn wide" id="menu-feedback">⭐ 별점 · 건의하기</button>
     <button class="btn wide" id="show-help">이용 안내</button>
     <button class="btn wide ghost" id="menu-close">닫기</button>
@@ -415,6 +416,39 @@
       <button type="button" class="btn" id="region-close">닫기</button>
     </div>
   </dialog>
+
+  <!-- 잠금화면 알림 · 홈 화면에 놓기 -->
+  <dialog id="notifydlg" class="modal">
+    <h3>🔔 해돋이·해넘이 알림</h3>
+    <p class="muted small">해가 뜨고 지기 <b>10분 전</b>에 휴대폰 잠금화면으로 알려 드려요. 알림을 누르면 바로 탑승해요.</p>
+    <div class="nt-opts">
+      <label class="nt-opt"><input type="checkbox" id="nt-east"><span>🌅 정동진 해돋이 <span class="muted small">· 아침</span></span></label>
+      <label class="nt-opt"><input type="checkbox" id="nt-west"><span>🌇 정서진 해넘이 <span class="muted small">· 저녁</span></span></label>
+    </div>
+    <p class="small nt-status" id="nt-status" hidden></p>
+    <div class="nt-ios" id="nt-ios" hidden>
+      <b>📱 아이폰은 홈 화면에 놓은 뒤 알림을 켤 수 있어요</b>
+      <ol>
+        <li>사파리 아래쪽 <b>공유 버튼</b>(네모에 위 화살표 ⬆)을 눌러요</li>
+        <li><b>'홈 화면에 추가'</b>를 눌러요</li>
+        <li>홈 화면의 <b>이불특급열차</b> 아이콘으로 열고, 여기서 알림을 켜 주세요</li>
+      </ol>
+    </div>
+    <button class="btn wide" id="nt-install" hidden>📲 홈 화면에 이불특급열차 놓기</button>
+    <p class="muted tiny">이름·연락처는 받지 않아요. 휴대폰 설정이나 여기서 언제든 끌 수 있어요.</p>
+    <div class="btn-row">
+      <button class="btn ghost" id="nt-close">닫기</button>
+      <button class="btn primary" id="nt-save">저장</button>
+    </div>
+  </dialog>
+
+  <!-- 홈 화면에 놓기 안내 (두 번째 방문부터, 닫으면 2주 동안 안 보임) -->
+  <div id="a2hs" class="a2hs" hidden>
+    <span class="a2hs-ico">🚂</span>
+    <span class="a2hs-txt"><b>홈 화면에 이불특급열차 놓기</b><span class="muted small">누르면 바로 출발해요</span></span>
+    <button type="button" class="btn primary a2hs-go" id="a2hs-go">놓기</button>
+    <button type="button" class="a2hs-x" id="a2hs-x" aria-label="닫기">✕</button>
+  </div>
 
   <!-- 별점 · 건의하기 -->
   <dialog id="feedbackdlg" class="modal">
