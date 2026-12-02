@@ -998,7 +998,7 @@ export class Scene {
     ctx.globalAlpha = 1;
 
     // 바다 위 작은 이벤트 (거리·날씨·낮밤에 맞춰 가끔)
-    this.sea.draw(ctx, { W, horizonY, shoreY, now: nowMs, light, wx: this.weather, place: this.place, shift: this.farShift || 0 });
+    this.sea.draw(ctx, { W, horizonY, shoreY, now: nowMs, light, wx: this.weather, place: this.place, shift: this.farShift || 0, time: this.time, windDir: this.windDir() });
 
     // ---------- 여기부터 넓은 해변(월드): 카메라만큼 옆으로 옮겨서 그림 ----------
     ctx.save();
@@ -3051,8 +3051,11 @@ export class Scene {
     }
     if (nowMs > this.nextPlane) {
       this.nextPlane = nowMs + 360000 + Math.random() * 360000; // 6~12분에 한 대 (드물게)
-      if (!hidden && this.planes.length < 2) {
-        const low = this.place === 'west' && Math.random() < 0.4; // 착륙하러 낮게
+      // 새벽 1~5시엔 비행기가 거의 없음, 바람이 아주 세면 낮게 나는 착륙기는 안 옴
+      const hr = (new Date(this.time.getTime() + 9 * 3600e3).getUTCHours());
+      const quiet = hr >= 1 && hr < 5 && Math.random() < 0.8;
+      if (!hidden && !quiet && this.planes.length < 2) {
+        const low = this.place === 'west' && Math.random() < 0.4 && !(wx && wx.wind >= 15); // 착륙하러 낮게
         const dir = Math.random() < 0.5 ? 1 : -1;
         this.planes.push({
           t0: nowMs,
@@ -3088,19 +3091,22 @@ export class Scene {
           const seg = pl.trail.slice(i, i + CH + 1);
           if (seg.length < 2) continue;
           // 비행운은 하늘 그 자리에 남아 2분쯤 천천히 퍼지며 흐려짐 (비행기를 따라가지 않음), 바람에 아주 조금 밀림
-          const age = (nowMs - seg[Math.floor(seg.length / 2)][2]) / 120000;
+          // 비행운 수명: 하늘이 습할수록(구름 많음) 오래, 맑고 건조하면 금방 사라짐
+          const life = this.contrailLife(wx);
+          const age = (nowMs - seg[Math.floor(seg.length / 2)][2]) / life;
           if (age > 1) continue;
           const fadeA = age < 0.15 ? 1 : 1 - ((age - 0.15) / 0.85) ** 1.4;
           ctx.strokeStyle = sat > 0.3 ? `rgba(255,190,150,${(0.22 * fadeA).toFixed(3)})` : `rgba(255,255,255,${(0.26 * fadeA * (1 - night)).toFixed(3)})`;
-          ctx.lineWidth = k * (0.08 + age * 0.55); // 가늘게 시작해 천천히 넓어짐
+          ctx.lineWidth = k * (0.08 + age * 0.55 * (0.7 + 0.3 * windK)); // 가늘게 시작해 천천히 넓어짐
           ctx.lineJoin = 'round';
-          const drift = age * 120 * (this.windDir ? this.windDir() : 1) * 0.15;
+          const windK = clamp((wx && wx.wind != null ? wx.wind : 3) / 4, 0.3, 2.5); // 바람이 셀수록 빨리 밀리고 넓게 퍼짐
+          const drift = age * (life / 1000) * this.windDir() * 0.15 * windK;
           ctx.beginPath();
           seg.forEach(([px, py], j) => (j ? ctx.lineTo(px + drift, py + k * 0.05) : ctx.moveTo(px + drift, py + k * 0.05)));
           ctx.stroke();
         }
         ctx.restore();
-        pl.trail = pl.trail.filter((p) => nowMs - p[2] < 120000);
+        pl.trail = pl.trail.filter((p) => nowMs - p[2] < this.contrailLife(wx));
       }
       if (!fly) return pl.trail.length > 0;
       // 비행기 몸체 (오른쪽을 향함)
@@ -3344,6 +3350,11 @@ export class Scene {
     ctx.beginPath();
     ctx.ellipse(0.27 * k, 0.24 * k, 0.025 * k, 0.07 * k, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  contrailLife(wx) {
+    const sky = (wx && wx.sky) || 1;
+    return sky >= 3 ? 180000 : sky === 2 ? 120000 : 70000;
   }
 
   // 빛내림: 해가 구름 사이로 비칠 때 부채꼴로 퍼지는 빛줄기 (아주 은은하게 숨 쉬듯)

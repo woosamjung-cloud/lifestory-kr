@@ -251,9 +251,9 @@ const wxParam = params.get('wx');
 function applyWeather() {
   let w = null;
   if (wxParam) {
-    const [sky, pty, temp] = wxParam.split(',').map(Number);
+    const [sky, pty, temp, wind] = wxParam.split(',').map(Number); // ?wx=하늘,강수,기온,풍속 (시험용)
     const label = { 1: '비', 2: '비/눈', 3: '눈', 5: '빗방울', 7: '눈날림' }[pty] || { 1: '맑음', 3: '구름많음', 4: '흐림' }[sky] || '';
-    w = { sky: sky || 1, pty: pty || 0, temp: Number.isFinite(temp) ? temp : null, label };
+    w = { sky: sky || 1, pty: pty || 0, temp: Number.isFinite(temp) ? temp : null, wind: Number.isFinite(wind) ? wind : null, label };
   } else if (weather.data && weather.data.available && state.event) {
     w = weather.data[state.event.place];
   }

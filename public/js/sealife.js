@@ -9,6 +9,24 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
+// 자연 조건: 날씨(바람·비·눈·흐림)와 시각·계절을 한곳에서 계산해 배·물고기·물보라가 같은 규칙으로 반응
+// sea 0 잔잔 ~ 1 거침, haze 0 맑음 ~ 1 뿌옇게, feed 물고기가 먹이 찾는 시간(새벽·해 질 녘)
+export function conditions({ wx = {}, time = new Date(), light = 1, windDir = 1 } = {}) {
+  const wind = wx.wind != null ? Number(wx.wind) : 3;
+  const pty = Number(wx.pty) || 0;
+  const rain = pty > 0;
+  const snow = pty === 3 || pty === 7;
+  const kst = new Date(time.getTime() + 9 * 3600e3);
+  const hour = kst.getUTCHours() + kst.getUTCMinutes() / 60;
+  const month = kst.getUTCMonth() + 1;
+  const sea = clamp((wind - 2) / 12 + (rain ? 0.15 : 0));
+  const storm = wind >= 14 || (rain && wind >= 10) || !!wx.lightning;
+  const haze = clamp((wx.sky >= 4 ? 0.25 : 0) + (rain ? 0.3 : 0) + (snow ? 0.2 : 0));
+  const warm = wx.temp != null ? wx.temp >= 20 : month >= 6 && month <= 9;
+  const twilight = light > 0.25 && light < 0.75;
+  return { wind, windDir, rain, snow, storm, sea, haze, hour, month, warm, feed: twilight ? 1 : 0, night: light < 0.3 };
+}
+
 export class SeaLife {
   constructor() {
     this.ships = [];
@@ -21,14 +39,19 @@ export class SeaLife {
 
   // 지금 나올 수 있는 배 종류 (날씨·밤낮·장소)
   shipKinds(env) {
-    const { night, rain, wind, place } = env;
-    const calm = !rain && wind < 9;
+    const { night, place } = env;
+    const c = env.cond;
     const out = [];
+    // 폭풍: 작은 배는 항구로 피하고, 큰 유람선만 멀리 지나감
+    if (c.storm) return [['cruise', 1]];
     out.push(['cruise', 2]);
-    out.push(['fishing', night ? 4 : 2]);
-    if (!night && calm) out.push(['yacht', 2.5]);
-    if (!night && calm && !env.dim && place === 'east') out.push(['ski', 1.2]);
-    if (!night && calm && place === 'west') out.push(['ski', 0.6]);
+    // 고깃배: 밤(집어등)과 새벽(조업 마치고 돌아옴)에 많고, 파도가 높으면 적게
+    const dawn = c.hour >= 4 && c.hour < 8;
+    out.push(['fishing', (night ? 4 : dawn ? 3.5 : 1.5) * (1 - c.sea * 0.7)]);
+    // 요트: 낮, 바다가 잔잔할 때
+    if (!night && !c.rain && c.sea < 0.45 && c.hour >= 8 && c.hour < 19) out.push(['yacht', 2.5 * (1 - c.sea)]);
+    // 수상스키: 따뜻한 계절 낮, 아주 잔잔할 때만 (한겨울엔 안 나옴)
+    if (!night && !c.rain && c.warm && c.sea < 0.3 && c.hour >= 9 && c.hour < 18) out.push(['ski', place === 'east' ? 1.2 : 0.6]);
     return out;
   }
 
@@ -48,7 +71,11 @@ export class SeaLife {
     const depth = { cruise: rand(0.07, 0.14), fishing: env.night ? rand(0.06, 0.3) : rand(0.2, 0.4), yacht: rand(0.5, 0.64), ski: rand(0.56, 0.68) }[kind]; // 수상스키도 가까이 크게
     const dir = Math.random() < 0.5 ? 1 : -1;
     // 화면을 건너는 데 걸리는 시간: 멀수록 느려 보임 (불멍처럼 천천히)
-    const cross = { cruise: rand(150, 220), fishing: rand(90, 150), yacht: rand(110, 170), ski: rand(28, 40) }[kind] * 1000;
+    let cross = { cruise: rand(150, 220), fishing: rand(90, 150), yacht: rand(110, 170), ski: rand(28, 40) }[kind] * 1000;
+    // 작은 배는 파도가 높거나 맞바람이면 느려짐 (큰 유람선은 거의 그대로)
+    const c = env.cond;
+    const small = kind === 'cruise' ? 0.15 : 1;
+    cross *= 1 + c.sea * 0.6 * small + (dir === -c.windDir ? c.sea * 0.25 * small : 0);
     this.ships.push({ kind, depth, dir, start: now, cross, seed: Math.random() * 1000, lights: 6 + Math.floor(Math.random() * 6) });
     // 밤바다 고깃배는 몇 척이 줄지어 (동해 오징어잡이 불빛)
     if (kind === 'fishing' && env.night && Math.random() < 0.7) {
@@ -57,7 +84,8 @@ export class SeaLife {
   }
 
   spawnJump(now, env) {
-    const kind = pick(env.place === 'east' ? ['dolphin', 'dolphin', 'tuna', 'fish', 'fish'] : ['fish', 'fish', 'dolphin', 'tuna']);
+    let kind = pick(env.place === 'east' ? ['dolphin', 'dolphin', 'tuna', 'fish', 'fish'] : ['fish', 'fish', 'dolphin', 'tuna']);
+    if (kind === 'dolphin' && env.cond.sea > 0.35) kind = 'fish'; // 돌고래는 잔잔한 바다에서
     // 암초와 겹치지 않는 자리에서 튀어 오름
     let depth = rand(0.32, 0.72);
     let x = rand(0.15, 0.85);
@@ -91,14 +119,16 @@ export class SeaLife {
     env.dim = env.light < 0.55;
     env.rain = (wx.pty || 0) > 0;
     env.wind = wx.wind || 0;
+    const c = (env.cond = this.cond = conditions(env));
     if (now > this.nextShip) {
       if (this.ships.length < 6) this.spawnShip(now, env);
-      // 다음 배까지 1~3분 (흐리고 비 오면 더 드물게)
-      this.nextShip = now + rand(60000, 180000) * (env.rain ? 1.8 : 1);
+      // 다음 배까지 1~3분 (파도·비·안개·폭풍이면 더 드물게)
+      this.nextShip = now + rand(60000, 180000) * (1 + c.sea * 1.2 + c.haze) * (c.storm ? 2.5 : 1);
     }
     if (now > this.nextJump) {
-      if (!env.night && !(env.rain && env.wind > 8)) this.spawnJump(now, env);
-      this.nextJump = now + rand(45000, 120000);
+      // 밤·거친 바다·뿌연 날엔 안 보임. 새벽·해 질 녘(먹이 찾는 시간)엔 더 자주
+      if (!env.night && c.sea < 0.6 && c.haze < 0.5) this.spawnJump(now, env);
+      this.nextJump = now + rand(45000, 120000) / (1 + c.feed);
     }
     const { W, horizonY, shoreY } = env;
     const yOf = (d) => horizonY + d * d * (shoreY - horizonY) * 1.0 + 1;
@@ -123,7 +153,7 @@ export class SeaLife {
       if (fade > 0.5) targets.push({ x0, x1, y, h: sc * 4, kind: s.kind, ship: s });
       items.push({ depth: s.depth, draw: () => {
         ctx.save();
-        ctx.globalAlpha = fade * (env.rain ? 0.7 : 1);
+        ctx.globalAlpha = fade * (1 - c.haze * (1 - s.depth) * 0.85); // 뿌연 날엔 먼 배일수록 흐리게
         ctx.translate(x, y);
         if (s.dir < 0) ctx.scale(-1, 1);
         if (s.bonk && now - s.bonk < 600) ctx.rotate(Math.sin((now - s.bonk) / 40) * 0.03 * (1 - (now - s.bonk) / 600)); // 맞으면 살짝 흔들
@@ -180,7 +210,7 @@ export class SeaLife {
       ctx.globalAlpha = (1 - u) * (0.45 + 0.4 * env.light);
       ctx.fillStyle = '#f4fbff';
       for (const d of p.drops) {
-        const dx = d.vx * u * p.sc * 6;
+        const dx = d.vx * u * p.sc * 6 + c.windDir * clamp(c.wind / 8, 0, 1.6) * u * u * p.sc * 5; // 바람에 날림
         const dy = -d.vy * p.sc * 6 * u + 9 * p.sc * u * u;
         ctx.beginPath();
         ctx.arc(p.x + dx, p.y + dy, Math.max(0.6, d.r * p.sc * (1 - u * 0.5)), 0, TAU);
@@ -206,13 +236,19 @@ export class SeaLife {
   // ---------- 배 그림 (오른쪽을 향함, 수면이 y=0) ----------
   drawShip(ctx, s, k, env, now) {
     const night = env.night;
-    const bob = Math.sin(now / 900 + s.seed) * k * 0.15;
+    // 파도를 탐: 바다가 거칠수록, 배가 작을수록 크게·빠르게 출렁 (큰 유람선은 묵직하게)
+    const c = env.cond || { sea: 0.1, wind: 3, windDir: 1 };
+    const mass = { cruise: 0.15, fishing: 1, yacht: 0.7, ski: 0.5 }[s.kind];
+    const per = 900 - c.sea * 350;
+    const bob = Math.sin(now / per + s.seed) * k * (0.1 + c.sea * 0.55 * mass);
     // 뒤쪽 물살(항적): 배가 지나간 자리에 하얀 물결이 길게 남았다 흩어짐 (흔들림과 상관없이 수면에)
     this.drawWake(ctx, s, k, env, now);
     ctx.translate(0, bob);
     // 작은 배일수록 앞뒤로 더 까딱 (파도를 타는 느낌)
-    const pitch = Math.sin(now / 1300 + s.seed * 2) * (s.kind === 'cruise' ? 0.006 : s.kind === 'yacht' ? 0 : s.kind === 'ski' ? 0.012 : 0.045);
+    const pitch = Math.sin(now / (1300 - c.sea * 450) + s.seed * 2) * (s.kind === 'cruise' ? 0.006 : s.kind === 'yacht' ? 0.012 : s.kind === 'ski' ? 0.012 : 0.04) * (0.6 + c.sea * 2.4);
     ctx.rotate(pitch);
+    // 돛단배는 바람이 셀수록 바람 불어 가는 쪽으로 기울어짐 (돛이 바람을 받음)
+    if (s.kind === 'yacht') ctx.rotate(c.sea * 0.14 * c.windDir * s.dir * (0.85 + 0.15 * Math.sin(now / 1700 + s.seed)));
     const hull = night ? '#14161f' : '#2d3344';
     const white = night ? '#262a36' : '#f4f2ee';
     const lamp = (x, y, r, col = 'rgba(255,226,150,0.95)') => {
@@ -750,8 +786,11 @@ export class SeaLife {
       const born = base * gap - phase + (kind === 'fish' && i % 2 ? 260 : 0);
       const a = (now - born) / life;
       if (a < 0 || a > 1) continue;
-      const px = x - a * k * (kind === 'fish' ? 5 : 7); // 배가 앞으로 가니 연기는 뒤로
-      const py = y - a * k * (kind === 'fish' ? 4.5 : 5);
+      // 배가 앞으로 가니 연기는 뒤로 + 바람 부는 쪽으로 눕고, 바람이 셀수록 낮게 깔림
+      const c = this.cond || { wind: 3, windDir: 1 };
+      const push = clamp(c.wind / 8, 0, 1.6) * c.windDir * s.dir;
+      const px = x - a * k * (kind === 'fish' ? 5 : 7) + a * a * k * 6 * push;
+      const py = y - a * k * (kind === 'fish' ? 4.5 : 5) * (1 - clamp(c.wind / 16) * 0.6);
       const r = k * (kind === 'fish' ? 0.5 + a * 1.4 : 0.7 + a * 2.2);
       ctx.fillStyle = `rgba(${kind === 'fish' ? '90,90,96' : '210,210,215'},${(alpha * (1 - a) * (a < 0.1 ? a / 0.1 : 1)).toFixed(3)})`;
       ctx.beginPath();
@@ -784,7 +823,7 @@ export class SeaLife {
     const len = { cruise: 26, fishing: 14, yacht: 13, ski: 0 }[s.kind] * k;
     if (!len) return;
     const stern = { cruise: -15, fishing: -5.5, yacht: -7.4 }[s.kind] * k;
-    const a0 = (env.night ? 0.18 : 0.5) * (s.kind === 'yacht' ? 0.7 : 1);
+    const a0 = (env.night ? 0.18 : 0.5) * (s.kind === 'yacht' ? 0.7 : 1) * (1 - (env.cond ? env.cond.sea : 0) * 0.5); // 파도가 높으면 항적이 금방 부서짐
     for (let j = 0; j < 2; j++) {
       ctx.strokeStyle = `rgba(255,255,255,${(a0 * (j ? 0.5 : 1)).toFixed(3)})`;
       ctx.lineWidth = Math.max(0.6, k * (j ? 0.25 : 0.4));
