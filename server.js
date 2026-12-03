@@ -14,7 +14,7 @@ import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
 import * as push from './push.js';
-import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME } from './buddy.js';
+import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME, buddyMore, buddyLeft, initBuddy, saveBuddy, FREE_TOKENS, COIN_TOKENS } from './buddy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -986,6 +986,21 @@ function route(req, res) {
     return;
   }
   // AI 상담친구 포근이 (대화는 저장하지 않음)
+  // 포근이와 이야기 더 하기 (소원 동전 1개)
+  if (url.pathname === '/api/buddy/more' || url.pathname === '/api/buddy/left') {
+    if (!buddyEnabled()) return json(res, 404, { error: '없는 주소예요' });
+    if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
+    readJson(req)
+      .then((body) => {
+        const v = body && body.visitor;
+        if (url.pathname.endsWith('/left')) return json(res, 200, buddyLeft(v));
+        const r = buddyMore(v, (x) => shop.spendCoin(x));
+        if (r.ok) shop.saveShop(true);
+        return json(res, r.error ? 400 : 200, { ...r, wallet: r.ok ? shop.wallet(v) : undefined });
+      })
+      .catch(() => json(res, 500, { error: '서버 오류' }));
+    return;
+  }
   if (url.pathname === '/api/buddy') {
     if (!buddyEnabled()) return json(res, 404, { error: '없는 주소예요' });
     if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
@@ -1043,7 +1058,7 @@ function route(req, res) {
   }
   if (url.pathname === '/api/config') {
     // 화면에서 쓰는 공개 설정 (구글 지도 키는 브라우저용이라 공개돼도 되고, 구글 콘솔에서 사이트 주소로 제한함)
-    return json(res, 200, { mapsKey: process.env.GOOGLE_MAPS_KEY || null, buddy: buddyEnabled() ? { name: BUDDY_NAME, ai: buddyAI() } : null });
+    return json(res, 200, { mapsKey: process.env.GOOGLE_MAPS_KEY || null, buddy: buddyEnabled() ? { name: BUDDY_NAME, ai: buddyAI(), free: FREE_TOKENS, coin: COIN_TOKENS } : null });
   }
   if (url.pathname === '/api/status') {
     const body = Object.fromEntries(
@@ -1273,6 +1288,7 @@ function shutdown() {
   countsDirty = true;
   saveCounts();
   push.savePush();
+  saveBuddy();
   shop.saveShop(true);
   process.exit(0);
 }
@@ -1295,6 +1311,7 @@ process.on('SIGTERM', shutdown);
 startWeather();
 shop.initShop(DATA_DIR);
 push.initPush(DATA_DIR);
+initBuddy(DATA_DIR);
 
 // 1분마다: 해돋이·해넘이 10분 전이면 알림 신청한 손님에게 잠금화면 알림
 function pushMessage(place, ev) {
@@ -1317,7 +1334,7 @@ setInterval(() => {
       push.savePush();
     });
 }, 60000).unref();
-setInterval(() => push.savePush(), 30000).unref();
+setInterval(() => (push.savePush(), saveBuddy()), 30000).unref();
 
 server.listen(PORT, () => {
   console.log(`방구석 해돋이호 운행 시작: http://localhost:${PORT}  (방마다 좌석 ${SEATS}석)`);

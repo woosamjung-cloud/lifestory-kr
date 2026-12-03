@@ -30,3 +30,28 @@ test('폭력을 당했다는 말에는 도움받을 곳을 알려 줌', async ()
   const r = await buddyReply({ messages: [{ role: 'user', content: '남자친구한테 맞았어' }] });
   assert.ok(!r.steered && /112/.test(r.reply) && /1366/.test(r.reply));
 });
+
+test('하루 무료 이야기 양을 넘기면 소원 동전 1개로 더 이야기', async () => {
+  const { buddyLeft, buddyMore, buddyReply, FREE_TOKENS } = await import('../buddy.js');
+  const old = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  try {
+    const v = 'quotatest1234';
+    assert.equal(buddyLeft(v).out, false);
+    assert.equal(buddyLeft(v).left, 1);
+    // 동전이 없으면 안 됨
+    assert.ok(buddyMore(v, () => false).needCoins);
+    // 동전을 쓰면 늘어남
+    const r = buddyMore(v, () => true);
+    assert.ok(r.ok);
+    assert.ok(r.left > 1);
+    assert.ok(FREE_TOKENS > 0);
+    // 기기 번호 없이 AI에게 말 걸 수 없음 (위기 이야기는 예외로 언제나 대답)
+    assert.ok((await buddyReply({ messages: [{ role: 'user', content: '안녕' }] })).error);
+    const crisis = await buddyReply({ messages: [{ role: 'user', content: '죽고 싶어요' }] });
+    assert.match(crisis.reply, /109/);
+  } finally {
+    if (old === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = old;
+  }
+});

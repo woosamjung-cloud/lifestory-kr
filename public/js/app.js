@@ -318,6 +318,16 @@ function initBuddy(info) {
     toast,
     $,
     info,
+    visitor: () => net.visitor,
+    // 포근이 옆으로 걸어가기 (서 있을 수 없는 때는 false)
+    walkTo: (pos) => {
+      if (scene.selfStanding) return false;
+      scene.walkSelf(pos[0], pos[1]);
+      net.move(pos[0], pos[1]);
+      return true;
+    },
+    onWallet: (w) => setWallet(w),
+    openShop: (why) => openShop(why),
     ctx: () => {
       const ev = state.event;
       const w = scene.weather || {};
@@ -1497,9 +1507,11 @@ async function finishLogin(token) {
   toast(`✅ 로그인했어요 · ${r.body.email}`);
   return r.body;
 }
+$('login-cancel').addEventListener('click', () => $('logindlg').close());
+// 키보드의 '이동/완료'로 보내도 로그인 링크 받기로 처리 (예전엔 첫 버튼인 '취소'로 처리돼 창이 닫혔음)
 $('login-form').addEventListener('submit', async (e) => {
-  if (!(e.submitter && e.submitter.value === 'send')) return;
   e.preventDefault();
+  if ($('login-send').disabled) return;
   const email = $('login-email').value.trim();
   const msg = $('login-msg');
   $('login-send').disabled = true;
@@ -1512,9 +1524,9 @@ $('login-form').addEventListener('submit', async (e) => {
   }
   if (r.body.devLink) {
     // 메일 서비스를 붙이기 전(테스트 모드): 링크를 바로 씀
-    msg.textContent = '🧪 테스트 모드라 메일 대신 아래 버튼으로 로그인해요.';
+    // 메일 키(RESEND_API_KEY)를 넣기 전: 메일 대신 바로 로그인
+    msg.textContent = '🧪 메일 연결 전이라 바로 로그인할게요…';
     const btn = $('login-dev');
-    btn.hidden = false;
     btn.onclick = async () => {
       try {
         await finishLogin(new URL(r.body.devLink).searchParams.get('login'));
@@ -1524,8 +1536,11 @@ $('login-form').addEventListener('submit', async (e) => {
         if (next) next();
       } catch (err) {
         msg.textContent = err.message;
+        btn.hidden = false;
+        $('login-send').disabled = false;
       }
     };
+    btn.onclick();
   } else {
     msg.textContent = '📮 메일을 보냈어요. 메일함에서 "로그인하기"를 눌러 주세요. (15분 동안 유효, 스팸함도 확인해 주세요)';
   }

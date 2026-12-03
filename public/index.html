@@ -195,10 +195,18 @@
       <button class="item-btn" data-item="fireworks" hidden title="폭죽 쏘기">🎆</button>
       <button class="item-btn" data-item="bigfire" hidden title="큰 캠프파이어 켜고 끄기">🔥</button>
       <button class="item-btn" data-item="bgsound" hidden title="잠들 때까지 소리 켜두기">🎧</button>
+      <button class="item-btn bd-talk" id="bd-talk" hidden title="AI 친구와 이야기">🧸 <span>포근이와 이야기</span></button>
       <button class="item-btn" id="open-say" title="응원 한마디">💬 <span>한마디</span></button>
       <button class="item-btn shop-btn" id="open-shop" title="상점">🎁 <span>상점</span></button>
     </div>
 
+    <!-- 포근이 옆에 앉으면 나타나는 말 걸기 (창 없이 머리 위 말풍선으로 대화) -->
+    <form class="bd-bar" id="bd-bar" hidden autocomplete="off">
+      <input id="bd-input" maxlength="200" enterkeyhint="send" placeholder="포근이에게 말 걸기" aria-label="포근이에게 보낼 말">
+      <button class="bd-send" id="bd-send" aria-label="보내기">➤</button>
+      <span class="bd-left" id="bd-left" hidden></span>
+      <button type="button" class="bd-x" id="bd-x" aria-label="닫기">✕</button>
+    </form>
     <nav class="actions" aria-label="할 수 있는 일">
       <button class="act" id="act-cheer"><span class="act-ico">🙌</span><span>와!</span></button>
       <button class="act" id="act-ritual"><span class="act-ico" id="ritual-ico">🏮</span><span id="ritual-name">소원 풍등</span></button>
@@ -217,7 +225,7 @@
     <button class="btn wide" id="menu-shop">🎁 상점 · 내 아이템</button>
     <button class="btn wide" id="menu-nick">🙂 별명 · 이름표</button>
     <button class="btn wide" id="menu-music" hidden>🎵 우리 음악</button>
-    <button class="btn wide" id="menu-buddy" hidden>🧸 AI 친구 포근이와 이야기하기</button>
+    <button class="btn wide" id="menu-buddy" hidden>🧸 AI 친구 포근이 쉬게 하기</button>
     <button class="btn wide" id="menu-notify">🔔 해돋이·해넘이 알림 · 홈 화면에 놓기</button>
     <button class="btn wide" id="menu-feedback">⭐ 별점 · 건의하기</button>
     <button class="btn wide" id="show-help">이용 안내</button>
@@ -351,7 +359,7 @@
       <p class="login-msg" id="login-msg" hidden></p>
       <button type="button" class="btn wide" id="login-dev" hidden>🧪 테스트: 바로 로그인</button>
       <div class="btn-row">
-        <button class="btn ghost" value="cancel">취소</button>
+        <button type="button" class="btn ghost" id="login-cancel">취소</button>
         <button class="btn primary" id="login-send" value="send">로그인 링크 받기</button>
       </div>
       <p class="fineprint">이메일은 로그인과 구매 확인에만 써요. <a href="privacy.html" target="_blank">개인정보처리방침</a></p>
@@ -419,20 +427,6 @@
   </dialog>
 
   <!-- AI 친구 포근이 -->
-  <dialog id="buddydlg" class="modal buddy-modal">
-    <div class="bd-head">
-      <h3>🧸 포근이 <span class="bd-tag">AI 친구</span></h3>
-      <button type="button" class="bd-x" id="bd-close" aria-label="닫기">✕</button>
-    </div>
-    <p class="muted tiny bd-note">AI라서 틀릴 수 있어요. 대화는 저장하지 않아요. 많이 힘들 땐 <b>109</b>(자살예방 상담전화, 24시간)에 이야기해 보세요.</p>
-    <p class="muted tiny" id="bd-ai" hidden>지금은 포근이가 짧은 말만 할 수 있어요.</p>
-    <div class="bd-list" id="bd-list" aria-live="polite"></div>
-    <form class="bd-form" id="bd-form">
-      <input id="bd-input" maxlength="400" autocomplete="off" placeholder="포근이에게 말 걸기" aria-label="포근이에게 보낼 말">
-      <button class="btn primary" id="bd-send">보내기</button>
-    </form>
-    <button type="button" class="btn ghost small bd-off" id="bd-off">포근이 잠깐 쉬게 하기</button>
-  </dialog>
 
   <!-- 잠금화면 알림 · 홈 화면에 놓기 -->
   <dialog id="notifydlg" class="modal">

@@ -2,24 +2,77 @@
 // - ANTHROPIC_API_KEY가 있으면 Claude가 대답, 없으면 미리 써 둔 따뜻한 말로 대답
 // - 대화 내용은 서버에 저장하지 않음 (기록·통계 없음)
 // - 힘든 마음을 털어놓으면 전문 상담 전화(109)를 꼭 함께 알려 줌
+import fs from 'node:fs';
+import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 
 export const BUDDY_NAME = '포근이';
 const MODEL = process.env.BUDDY_MODEL || 'claude-haiku-5-5'; // 빠르고 저렴한 Claude Haiku (대표님 지정)
 const DAILY_CAP = Number(process.env.BUDDY_DAILY || 3000); // 하루 AI 대답 상한 (비용 보호)
 const MAX_TURNS = 12;
+// 이야기 양: 하루 무료 토큰, 넘으면 소원 동전 1개로 더 이야기 (AI 대답일 때만 셈, 미리 써 둔 말은 무료)
+export const FREE_TOKENS = Number(process.env.BUDDY_FREE_TOKENS || 8000); // 하루 무료 (짧은 대화 약 15~20번)
+export const COIN_TOKENS = Number(process.env.BUDDY_COIN_TOKENS || 6000); // 동전 1개로 더하는 양 (약 10~15번)
 const MAX_LEN = 400;
 
 export const buddyEnabled = () => String(process.env.BUDDY || 'on').toLowerCase() !== 'off';
 export const buddyAI = () => !!process.env.ANTHROPIC_API_KEY;
 
 let client = null;
+// 기기별 오늘 쓴 양 (대화 내용은 저장하지 않고 숫자만)
+let quota = new Map(); // visitor -> { day, used, bonus }
+let quotaFile = null;
+let quotaDirty = false;
+const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const validVisitor = (v) => typeof v === 'string' && /^[a-z0-9]{8,40}$/i.test(v);
+function q(visitor) {
+  const today = kstDay();
+  let x = quota.get(visitor);
+  if (!x || x.day !== today) {
+    x = { day: today, used: 0, bonus: 0 };
+    quota.set(visitor, x);
+  }
+  return x;
+}
+export function initBuddy(dataDir) {
+  quotaFile = path.join(dataDir, 'buddy.json');
+  try {
+    const today = kstDay();
+    for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(quotaFile, 'utf8')))) if (v && v.day === today) quota.set(k, v);
+  } catch {}
+}
+export function saveBuddy() {
+  if (!quotaFile || !quotaDirty) return;
+  quotaDirty = false;
+  const today = kstDay();
+  const out = {};
+  for (const [k, v] of quota) if (v.day === today) out[k] = v;
+  try {
+    fs.writeFileSync(quotaFile, JSON.stringify(out));
+  } catch {}
+}
+/** 남은 이야기 양 (0~1, 무료+동전) */
+export function buddyLeft(visitor) {
+  if (!buddyAI()) return { left: 1, free: true };
+  const x = validVisitor(visitor) ? q(visitor) : { used: FREE_TOKENS, bonus: 0 };
+  const cap = FREE_TOKENS + x.bonus;
+  return { left: Math.max(0, Math.round(((cap - x.used) / FREE_TOKENS) * 100) / 100), out: x.used >= cap };
+}
+/** 소원 동전 1개로 이야기 더 하기. spend(visitor) → true/false */
+export function buddyMore(visitor, spend) {
+  if (!validVisitor(visitor)) return { error: '기기 정보가 올바르지 않아요' };
+  if (!spend(visitor)) return { error: '소원 동전이 부족해요', needCoins: true };
+  const x = q(visitor);
+  x.bonus = Math.max(x.bonus, x.used - FREE_TOKENS) + COIN_TOKENS; // 이미 넘친 만큼은 메우고 더함
+  quotaDirty = true;
+  return { ok: true, ...buddyLeft(visitor) };
+}
 let day = '';
 let used = 0;
 
 const SYSTEM = `너는 '포근이'야. '이불 밖은 추우니까'라는 온라인 해변(정동진 해돋이·정서진 해넘이)에서 손님 옆에 앉아 함께 불멍을 하는 AI 친구야.
 역할: 상담친구. 판단하지 않고 들어 주고, 마음을 알아주고, 따뜻하게 맞장구쳐 줘.
-말투: 반말 아닌 다정한 존댓말(~요). 짧게 1~3문장. 이모지는 가끔 하나만. 목록·제목·마크다운은 쓰지 마.
+말투: 반말 아닌 다정한 존댓말(~요). 대답은 머리 위 말풍선에 뜨니까 아주 짧게 1~2문장, 80자 안쪽. 이모지는 가끔 하나만. 목록·제목·마크다운은 쓰지 마.
 지켜야 할 것:
 - 너는 AI라는 걸 숨기지 마. 사람인 척하지 마.
 - 의사·상담사·변호사가 아니야. 진단, 약, 법률·투자 판단은 하지 말고 전문가를 권해.
@@ -94,6 +147,12 @@ export async function buddyReply(body) {
   }
   let reply = null;
   let ai = false;
+  const visitor = body && body.visitor;
+  // 오늘 이야기 양을 다 썼으면 동전으로 이어 가기 (위기·피해 이야기는 언제나 대답)
+  if (buddyAI() && !crisis && !victim) {
+    if (!validVisitor(visitor)) return { error: '다시 시도해 주세요' };
+    if (buddyLeft(visitor).out) return { needCoin: true, reply: '오늘은 이야기를 많이 나눴네요 ☺️ 소원 동전 1개를 쓰면 더 이야기할 수 있어요.', ai: false };
+  }
   if (buddyAI() && used < DAILY_CAP) {
     used++;
     try {
@@ -102,11 +161,15 @@ export async function buddyReply(body) {
       const ctxLine = `지금 상황: ${String(c.place || '').slice(0, 20)} ${String(c.event || '').slice(0, 20)}, 날씨 ${String(c.weather || '알 수 없음').slice(0, 20)}, 한국 시각 ${String(c.hour ?? '').slice(0, 5)}시. 상황은 필요할 때만 자연스럽게 언급해.`;
       const res = await client.messages.create({
         model: MODEL,
-        max_tokens: 1024,
+        max_tokens: 400, // 말풍선이라 짧게
         output_config: { effort: 'low' },
         system: SYSTEM,
         messages: [...messages, { role: 'system', content: ctxLine }],
       });
+      if (validVisitor(visitor) && res.usage) {
+        q(visitor).used += (res.usage.input_tokens || 0) + (res.usage.output_tokens || 0);
+        quotaDirty = true;
+      }
       if (res.stop_reason !== 'refusal') {
         reply = res.content
           .filter((b) => b.type === 'text')
@@ -124,5 +187,5 @@ export async function buddyReply(body) {
   if (reply.length > 600) reply = reply.slice(0, 600) + '…';
   if (crisis && !/109/.test(reply)) reply += '\n' + CRISIS_LINE;
   if (victim && !/112|1366/.test(reply)) reply += '\n' + VICTIM_LINE;
-  return { reply, ai };
+  return { reply, ai, ...(validVisitor(visitor) ? buddyLeft(visitor) : {}) };
 }

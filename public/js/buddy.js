@@ -1,6 +1,7 @@
 // AI 친구 '포근이' (화면 쪽): 내 옆에 앉아 가끔 물수제비·와!·장작·아이템을 쓰고, 누르면 이야기를 들어 줌
 // - 포근이의 동작은 내 화면에만 보임 (서버로 보내지 않음: 함성 수·통계에 안 섞임, 다른 손님을 속이지 않음)
 // - 대화는 이 창이 열려 있는 동안만 기억 (서버·기기에 저장 안 함)
+// - 포근이는 처음 앉은 자리에 계속 앉아 있음. 옆에 다가가면 말풍선으로 대화
 // - 서버에서 BUDDY=off 이면 아예 안 나타남. 손님도 더보기에서 끌 수 있음
 
 const IDLE_LINES = {
@@ -12,7 +13,7 @@ const IDLE_LINES = {
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-export function setupBuddy({ scene, state, store, toast, $, info, ctx }) {
+export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor = () => '', walkTo = null, onWallet = null, openShop = null }) {
   let on = !!info && store.get('buddy', true);
   const name = (info && info.name) || '포근이';
   const history = [];
@@ -90,79 +91,154 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx }) {
       schedule();
       if (!store.get('buddyHello', false)) {
         store.set('buddyHello', true);
-        setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, `AI 친구 ${name}예요. 눌러서 이야기해요 ☺️`), 3500);
+        setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, `AI 친구 ${name}예요. 옆에 와서 말 걸어 주세요 ☺️`), 3500);
       } else setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, pick(['또 왔네요! 반가워요 ☺️', '오늘도 같이 불멍해요 🔥'])), 9000);
     },
     leave() {
       clearTimeout(timer);
       scene.buddy = null;
+      scene.buddyPos = null; // 다음 여행에서 새로 자리 잡음
+      greeted = false;
     },
   };
 
-  // ---------- 대화창 ----------
-  const dlg = $('buddydlg');
-  const list = $('bd-list');
-  function addMsg(role, text) {
-    const d = document.createElement('div');
-    d.className = 'bd-msg ' + (role === 'user' ? 'me' : 'bot');
-    d.textContent = text;
-    list.append(d);
-    list.scrollTop = list.scrollHeight;
-    return d;
+  // ---------- 말풍선 대화 (창 없이) ----------
+  // 포근이 옆에 나란히 앉을 만큼 다가가면 아래에 말 걸기 칸이 나타나고,
+  // 내 말은 내 머리 위, 포근이 대답은 포근이 머리 위 말풍선으로 뜸
+  const bar = $('bd-bar');
+  const input = $('bd-input');
+  const sendBtn = $('bd-send');
+  const leftEl = $('bd-left');
+  let near = false;
+  let needCoin = false;
+  let greeted = false;
+  function showLeft(r) {
+    if (!r || r.free || r.left == null) return (leftEl.hidden = true);
+    leftEl.hidden = false;
+    leftEl.textContent = r.out ? '오늘 무료 이야기 끝 · 🪙 1개로 더' : r.left >= 1 ? '' : `오늘 남은 이야기 ${Math.round(Math.min(1, r.left) * 100)}%`;
+    if (!leftEl.textContent) leftEl.hidden = true;
   }
-  function open() {
-    if (!history.length && !list.childElementCount) addMsg('assistant', `안녕하세요, ${name}예요 ☺️ 오늘 기분은 어때요? 하고 싶은 이야기를 편하게 해 주세요.`);
-    $('bd-ai').hidden = !(info && !info.ai);
-    dlg.showModal();
-    setTimeout(() => $('bd-input').focus(), 50);
+  // 가까우면 '포근이와 이야기' 버튼 → 누르면 아래 버튼 줄 자리에 말 걸기 칸 (가만히 두면 다시 닫힘)
+  const talkBtn = $('bd-talk');
+  const ride = $('ride');
+  let open_ = false;
+  let idleTimer = null;
+  function paint() {
+    talkBtn.hidden = !near || open_;
+    bar.hidden = !open_;
+    ride.classList.toggle('talking', open_);
+    input.hidden = needCoin;
+    sendBtn.classList.toggle('coin', needCoin);
+    sendBtn.textContent = needCoin ? '🪙 동전 1개로 더 이야기하기' : '➤';
+  }
+  function setNeedCoin(v) {
+    needCoin = v;
+    paint();
+  }
+  function expand() {
+    open_ = true;
+    paint();
+    if (!needCoin) setTimeout(() => input.focus(), 30);
+    idle();
+  }
+  function collapse() {
+    open_ = false;
+    input.blur();
+    clearTimeout(idleTimer);
+    paint();
+  }
+  function idle() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (document.activeElement === input || input.value || sending) return idle();
+      collapse();
+    }, 30000);
+  }
+  input.addEventListener('input', idle);
+  talkBtn.addEventListener('click', expand);
+  $('bd-x').addEventListener('click', collapse);
+  paint();
+
+  // 매 0.4초: 가까워졌는지 확인
+  setInterval(() => {
+    const n = !!(on && scene.buddy && state.screen === 'ride' && scene.buddyNear());
+    if (n === near) return;
+    near = n;
+    if (!n) open_ = false;
+    paint();
+    if (!n) return input.blur();
+    if (!greeted) {
+      greeted = true;
+      scene.bubbleAt(scene.buddySlot, info && info.ai ? '옆에 왔네요! 편하게 말 걸어 주세요 ☺️' : '옆에 왔네요! 같이 불멍해요 ☺️');
+    }
+  }, 400);
+
+  async function post(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return { ok: r.ok, body: await r.json().catch(() => ({})) };
+  }
+  async function more() {
+    const v = visitor();
+    const r = await post('api/buddy/more', { visitor: v }).catch(() => ({ ok: false, body: {} }));
+    if (r.ok) {
+      if (r.body.wallet && onWallet) onWallet(r.body.wallet);
+      setNeedCoin(false);
+      showLeft(r.body);
+      scene.bubbleAt(scene.buddySlot, '고마워요! 우리 계속 이야기해요 ☺️');
+      setTimeout(() => input.focus(), 50);
+    } else if (r.body.needCoins) {
+      scene.bubbleAt(scene.buddySlot, '소원 동전이 없네요. 상점에서 채울 수 있어요 🪙');
+      if (openShop) setTimeout(() => openShop('소원 동전이 필요해요'), 900);
+    } else toast(r.body.error || '잠시 후 다시 시도해 주세요');
   }
   async function send() {
-    const input = $('bd-input');
+    if (sending) return;
+    idle();
+    if (needCoin) return more();
     const text = input.value.trim();
-    if (!text || sending) return;
+    if (!text) return;
     input.value = '';
-    addMsg('user', text);
+    scene.bubbleAt(scene.mySlot, text, true, Math.max(5000, text.length * 160));
     history.push({ role: 'user', content: text.slice(0, 400) });
     sending = true;
-    $('bd-send').disabled = true;
-    const typing = addMsg('assistant', '…');
-    typing.classList.add('typing');
+    sendBtn.disabled = true;
+    const typing = setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, '…', false, 30000), 700);
     try {
       const c = ctx();
-      const r = await fetch('api/buddy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.slice(-12), ctx: { place: c.placeName, event: c.eventName, weather: c.weather, hour: c.hour } }),
-      });
-      const body = await r.json().catch(() => ({}));
-      typing.remove();
+      const r = await post('api/buddy', { visitor: visitor(), messages: history.slice(-12), ctx: { place: c.placeName, event: c.eventName, weather: c.weather, hour: c.hour } });
+      clearTimeout(typing);
       if (!r.ok) {
         history.pop();
-        addMsg('assistant', body.error || '잠깐 말이 끊겼어요. 다시 말해 줄래요?');
+        scene.bubbleAt(scene.buddySlot, r.body.error || '잠깐 말이 끊겼어요. 다시 말해 줄래요?');
       } else {
-        history.push({ role: 'assistant', content: body.reply });
-        addMsg('assistant', body.reply);
-        // 화면 속 포근이도 끄덕끄덕
-        if (scene.buddy) scene.bubbleAt(scene.buddySlot, '💬');
+        if (r.body.needCoin) {
+          history.pop();
+          setNeedCoin(true);
+        } else history.push({ role: 'assistant', content: r.body.reply });
+        scene.bubbles = (scene.bubbles || []).filter((x) => x.slot !== scene.mySlot); // 내 말풍선은 내리고 대답만 크게
+        scene.bubbleAt(scene.buddySlot, r.body.reply);
+        showLeft(r.body);
       }
     } catch {
-      typing.remove();
+      clearTimeout(typing);
       history.pop();
-      addMsg('assistant', '인터넷이 잠깐 끊겼나 봐요. 다시 말해 줄래요?');
+      scene.bubbleAt(scene.buddySlot, '인터넷이 잠깐 끊겼나 봐요. 다시 말해 줄래요?');
     }
     sending = false;
-    $('bd-send').disabled = false;
+    sendBtn.disabled = false;
   }
-  $('bd-form').addEventListener('submit', (e) => {
+  bar.addEventListener('submit', (e) => {
     e.preventDefault();
     send();
   });
-  $('bd-close').addEventListener('click', () => dlg.close());
-  $('bd-off').addEventListener('click', () => {
-    setOn(false);
-    dlg.close();
-    toast(`${name}는 잠깐 쉬러 갔어요. 더보기에서 다시 부를 수 있어요`);
-  });
+  // 포근이를 누르면: 가까우면 말 걸기 칸으로, 멀면 옆으로 걸어감
+  function open() {
+    if (!scene.buddy) return;
+    if (scene.buddyNear()) return expand();
+    const pos = scene.besideBuddy();
+    if (pos && walkTo && walkTo(pos)) scene.bubbleAt(scene.buddySlot, '여기 옆에 앉아요 ☺️');
+    else scene.bubbleAt(scene.buddySlot, '가까이 와서 옆에 앉으면 이야기할 수 있어요 ☺️');
+  }
 
   function setOn(v) {
     on = !!info && v;
@@ -171,7 +247,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx }) {
     if (on && state.screen === 'ride') react.arrive();
     else clearTimeout(timer);
     const b = $('menu-buddy');
-    if (b) b.textContent = on ? `🧸 AI 친구 ${name}와 이야기하기` : `🧸 AI 친구 ${name} 부르기`;
+    if (b) b.textContent = on ? `🧸 AI 친구 ${name} 쉬게 하기` : `🧸 AI 친구 ${name} 부르기`;
   }
   const mb = $('menu-buddy');
   if (mb) {
@@ -180,10 +256,11 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx }) {
       $('menu').close();
       if (!on) {
         setOn(true);
-        toast(`🧸 ${name}가 옆에 앉았어요`);
+        toast(`🧸 ${name}가 모닥불 곁에 앉았어요. 옆에 가서 말 걸어 보세요`);
         return;
       }
-      open();
+      setOn(false);
+      toast(`${name}는 잠깐 쉬러 갔어요. 더보기에서 다시 부를 수 있어요`);
     });
   }
   setOn(on);
