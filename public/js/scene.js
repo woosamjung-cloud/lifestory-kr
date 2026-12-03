@@ -762,7 +762,7 @@ export class Scene {
       ctx.globalAlpha = 1;
     }
     this.drawSunRays(ctx, sun, e, cover, horizonY, nowMs);
-    this.drawPlanes(ctx, nowMs, light, wx, horizonY, sun);
+    this.safe('비행기', ctx, () => this.drawPlanes(ctx, nowMs, light, wx, horizonY, sun));
 
     // 해
     const sunR = sun.r;
@@ -1001,7 +1001,7 @@ export class Scene {
     ctx.globalAlpha = 1;
 
     // 바다 위 작은 이벤트 (거리·날씨·낮밤에 맞춰 가끔)
-    this.sea.draw(ctx, { W, horizonY, shoreY, now: nowMs, light, wx: this.weather, place: this.place, shift: this.farShift || 0, time: this.time, windDir: this.windDir() });
+    this.safe('바다 이벤트', ctx, () => this.sea.draw(ctx, { W, horizonY, shoreY, now: nowMs, light, wx: this.weather, place: this.place, shift: this.farShift || 0, time: this.time, windDir: this.windDir() }));
 
     // ---------- 여기부터 넓은 해변(월드): 카메라만큼 옆으로 옮겨서 그림 ----------
     ctx.save();
@@ -3368,6 +3368,21 @@ export class Scene {
     ctx.beginPath();
     ctx.ellipse(0.27 * k, 0.24 * k, 0.025 * k, 0.07 * k, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // 꾸밈 층 하나가 잘못돼도 해변·사람·시간은 계속 그려지게 (오류는 한 번만 기록)
+  safe(name, ctx, fn) {
+    ctx.save();
+    try {
+      fn();
+    } catch (err) {
+      this.layerErr = this.layerErr || {};
+      if (!this.layerErr[name]) {
+        this.layerErr[name] = true;
+        console.error(`[${name}] 그리기 오류:`, err);
+      }
+    }
+    ctx.restore();
   }
 
   contrailLife(wx) {

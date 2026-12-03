@@ -32,3 +32,10 @@ test('바람·비가 세질수록 바다가 거칠어지고 뿌예짐', () => {
   assert.ok(calm.haze === 0 && rough.haze > 0.5);
   assert.equal(conditions({ light: 0.5 }).feed, 1); // 해 질 녘은 물고기 먹이 시간
 });
+
+test('날씨를 아직 못 받아도(null) 오류 없이 보통 날씨로 계산', () => {
+  const c = conditions({ wx: null, time: null, light: 0.8 });
+  assert.equal(c.wind, 3);
+  assert.equal(c.rain, false);
+  assert.ok(Number.isFinite(c.hour));
+});

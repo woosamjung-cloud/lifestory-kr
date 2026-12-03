@@ -11,7 +11,9 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // 자연 조건: 날씨(바람·비·눈·흐림)와 시각·계절을 한곳에서 계산해 배·물고기·물보라가 같은 규칙으로 반응
 // sea 0 잔잔 ~ 1 거침, haze 0 맑음 ~ 1 뿌옇게, feed 물고기가 먹이 찾는 시간(새벽·해 질 녘)
-export function conditions({ wx = {}, time = new Date(), light = 1, windDir = 1 } = {}) {
+export function conditions({ wx, time, light = 1, windDir = 1 } = {}) {
+  wx = wx || {}; // 날씨를 아직 못 받았으면(null) 보통 날씨로
+  time = time instanceof Date && !isNaN(time) ? time : new Date();
   const wind = wx.wind != null ? Number(wx.wind) : 3;
   const pty = Number(wx.pty) || 0;
   const rain = pty > 0;
