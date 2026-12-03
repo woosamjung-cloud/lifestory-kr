@@ -402,6 +402,9 @@ textarea { resize: none; line-height: 1.5; }
 .bd-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + var(--safe-b)); z-index: 5; display: flex; align-items: center; gap: 6px; max-width: 520px; width: calc(100% - 32px); padding: 5px 5px 5px 14px; border-radius: 999px; background: rgba(255, 252, 244, 0.94); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22); animation: bdIn 0.3s ease-out; }
 .bd-bar[hidden] { display: none; }
 #ride.talking .actions { visibility: hidden; }
+/* 키보드가 올라와 있는 동안: 가운데 버튼들은 잠깐 숨기고 그림만 */
+#ride.typing .itembar { visibility: hidden; }
+#scene { transition: transform 0.25s ease-out; }
 .bd-bar input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: #3b2a20; outline: none; font-family: "Gowun Batang", serif; }
 .bd-bar input::placeholder { color: #9a8573; }
 .bd-send { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #d9744b; color: #fff; font-size: 16px; cursor: pointer; }

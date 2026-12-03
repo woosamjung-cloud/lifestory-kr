@@ -146,6 +146,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     input.blur();
     clearTimeout(idleTimer);
     paint();
+    fitKeyboard();
   }
   function idle() {
     clearTimeout(idleTimer);
@@ -155,6 +156,33 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     }, 30000);
   }
   input.addEventListener('input', idle);
+
+  // 휴대폰 키보드가 올라오면: 말 걸기 칸을 키보드 바로 위로, 해변 그림도 위로 올려
+  // 나·포근이·말풍선이 키보드에 가리지 않게 (키보드가 내려가면 제자리)
+  const canvas = $('scene');
+  const vv = window.visualViewport;
+  function fitKeyboard() {
+    const kb = vv && open_ ? Math.max(0, window.innerHeight - (vv.offsetTop + vv.height)) : 0;
+    if (kb < 60) {
+      bar.style.bottom = '';
+      canvas.style.transform = '';
+      ride.classList.remove('typing');
+      return;
+    }
+    bar.style.bottom = `${kb + 8}px`;
+    ride.classList.add('typing');
+    const visBottom = vv.offsetTop + vv.height; // 키보드 위 보이는 곳의 맨 아래
+    const barTop = visBottom - bar.offsetHeight - 8;
+    const people = Math.max(scene.mySlot ? scene.mySlot.y : 0, scene.buddySlot ? scene.buddySlot.y : 0);
+    const shift = Math.max(0, people + 14 - barTop);
+    canvas.style.transform = shift ? `translateY(${-Math.round(shift)}px)` : '';
+  }
+  if (vv) {
+    vv.addEventListener('resize', fitKeyboard);
+    vv.addEventListener('scroll', fitKeyboard);
+  }
+  input.addEventListener('focus', () => [100, 350, 700].forEach((t) => setTimeout(fitKeyboard, t)));
+  input.addEventListener('blur', () => setTimeout(fitKeyboard, 120));
   talkBtn.addEventListener('click', expand);
   $('bd-x').addEventListener('click', collapse);
   paint();
@@ -166,7 +194,10 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     near = n;
     if (!n) open_ = false;
     paint();
-    if (!n) return input.blur();
+    if (!n) {
+      input.blur();
+      return fitKeyboard();
+    }
     if (!greeted) {
       greeted = true;
       scene.bubbleAt(scene.buddySlot, info && info.ai ? '옆에 왔네요! 편하게 말 걸어 주세요 ☺️' : '옆에 왔네요! 같이 불멍해요 ☺️');
