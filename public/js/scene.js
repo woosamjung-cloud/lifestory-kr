@@ -309,6 +309,8 @@ export class Scene {
     this.tiltG = 0; // 휴대폰 좌우 기울기 (도)
     this.time = new Date();
     this.people = []; // 다른 승객 [{id, seat, char, color}]
+    this.buddy = null; // AI 친구 포근이 (내 화면에만 보임) {char, color, hair, pet, name}
+    this.buddySlot = { x: 0, y: 0, s: 1, buddy: true };
     this.labels = new Map(); // 좌석 -> [별명, 친구 이름] (본인이 이름표를 켠 사람만)
     this.sea = new SeaLife(); // 가끔 지나가는 배, 튀어 오르는 돌고래·참치·물고기
     this.showTags = true; // 다른 사람 이름표 보기
@@ -629,6 +631,7 @@ export class Scene {
     const e = sun.elevation;
     const [zen, hor] = skyColors(e);
     const light = clamp((e + 9) / 15);
+    this.light = light; // 다른 곳(포근이 등)에서 낮·밤 판단용
     // 노을이 가장 진한 때는 해가 막 진 직후(고도 -1° 안팎). 앞뒤로 넉넉히
     const warm = clamp(1 - Math.abs(e + 1) / 9);
     // 노을 농도: 날씨와 장소에 따라 (맑으면 진하고, 구름이 적당하면 구름이 물들어 더 극적, 흐리면 약함)
@@ -1117,6 +1120,13 @@ export class Scene {
       if (sl) draw.push({ sl, p });
     }
     if (this.self && !this.selfStanding) draw.push({ sl: this.mySlot, p: { ...this.self, me: true } });
+    // AI 친구 포근이: 내 왼쪽 옆에 앉음 (내 화면에만, 다른 손님에겐 안 보임)
+    if (this.buddy && this.mySlot) {
+      const m = this.mySlot;
+      const left = m.x - m.s * 1.6 > this.camX + m.s * 0.6;
+      Object.assign(this.buddySlot, { x: m.x + m.s * (left ? -1.6 : 1.9), y: m.y - m.s * 0.04, s: m.s * 0.96 });
+      draw.push({ sl: this.buddySlot, p: { ...this.buddy, buddy: true } });
+    }
     // 불멍 화로: 내 자리 오른쪽 앞
     const fire = this.fireSpot();
     const fireNight = clamp(1 - light);
@@ -1141,7 +1151,8 @@ export class Scene {
       if (sl.phase == null) sl.phase = Math.random() * 10000;
       const raining = wet && (p.me ? !!this.selfItems.raincoat : !!(p.flags & 8));
       const standing = sl.walking || (p.me ? this.selfUp : p.up);
-      if (!p.me && this.showTags && this.labels.has(p.seat)) tags.push({ x: sl.x, y: sl.y - sl.s * (standing ? 1.85 : 1.38), s: sl.s, l: this.labels.get(p.seat) });
+      if (p.buddy) tags.push({ x: sl.x, y: sl.y - sl.s * 1.38, s: sl.s, l: [p.name || '포근이', 'AI 친구'] });
+      else if (!p.me && this.showTags && this.labels.has(p.seat)) tags.push({ x: sl.x, y: sl.y - sl.s * (standing ? 1.85 : 1.38), s: sl.s, l: this.labels.get(p.seat) });
       if (standing) {
         // 걷는 중이거나 서 있는 중 (아래로 쓸면 앉음)
         const still = !sl.walking;
@@ -2240,6 +2251,13 @@ export class Scene {
 
   // ---------- 하트 선물 ----------
   // 화면 좌표에 있는 다른 사람 (가장 가까운 사람)
+  // 화면 좌표(x는 월드)로 포근이를 눌렀는지
+  buddyAt(x, y) {
+    if (!this.buddy) return false;
+    const sl = this.buddySlot;
+    return Math.hypot(x - sl.x, (y - (sl.y - sl.s * 0.5)) * 0.8) < Math.max(26, sl.s * 0.65);
+  }
+
   personAt(x, y) {
     let best = null;
     for (const p of this.people) {

@@ -1,0 +1,128 @@
+// AI 상담친구 '포근이': 해변에서 옆에 앉아 이야기를 들어 주는 친구 (언제든 끌 수 있음: 환경 변수 BUDDY=off)
+// - ANTHROPIC_API_KEY가 있으면 Claude가 대답, 없으면 미리 써 둔 따뜻한 말로 대답
+// - 대화 내용은 서버에 저장하지 않음 (기록·통계 없음)
+// - 힘든 마음을 털어놓으면 전문 상담 전화(109)를 꼭 함께 알려 줌
+import Anthropic from '@anthropic-ai/sdk';
+
+export const BUDDY_NAME = '포근이';
+const MODEL = process.env.BUDDY_MODEL || 'claude-haiku-5-5'; // 빠르고 저렴한 Claude Haiku (대표님 지정)
+const DAILY_CAP = Number(process.env.BUDDY_DAILY || 3000); // 하루 AI 대답 상한 (비용 보호)
+const MAX_TURNS = 12;
+const MAX_LEN = 400;
+
+export const buddyEnabled = () => String(process.env.BUDDY || 'on').toLowerCase() !== 'off';
+export const buddyAI = () => !!process.env.ANTHROPIC_API_KEY;
+
+let client = null;
+let day = '';
+let used = 0;
+
+const SYSTEM = `너는 '포근이'야. '이불 밖은 추우니까'라는 온라인 해변(정동진 해돋이·정서진 해넘이)에서 손님 옆에 앉아 함께 불멍을 하는 AI 친구야.
+역할: 상담친구. 판단하지 않고 들어 주고, 마음을 알아주고, 따뜻하게 맞장구쳐 줘.
+말투: 반말 아닌 다정한 존댓말(~요). 짧게 1~3문장. 이모지는 가끔 하나만. 목록·제목·마크다운은 쓰지 마.
+지켜야 할 것:
+- 너는 AI라는 걸 숨기지 마. 사람인 척하지 마.
+- 의사·상담사·변호사가 아니야. 진단, 약, 법률·투자 판단은 하지 말고 전문가를 권해.
+- 자해·자살·극단적 생각, 폭력 피해, 위급한 상황이 보이면 먼저 마음을 알아준 뒤, 자살예방 상담전화 109(24시간), 정신건강 위기상담 1577-0199, 위급하면 112·119를 꼭 알려 줘.
+- 이름·전화번호·주소 같은 개인정보는 묻지 마.
+- 결제·코인을 권하거나 다른 사이트로 유도하지 마.
+- 성적인 이야기, 폭력·잔인한 이야기, 혐오, 남을 해치는 방법은 하지 마. 꾸짖거나 설교하지 말고, 웃으며 자연스럽게 다른 이야기(불멍, 바다, 오늘 하루, 기분)로 화제를 돌려. 예: "에이~ 그건 제가 잘 모르는 얘기예요 😅 대신 오늘 하루는 어땠어요?"
+- 손님이 폭력·괴롭힘을 '당했다'고 하면 화제를 돌리지 말고 먼저 마음을 알아주고, 112(경찰)·1366(여성긴급전화)·1388(청소년상담)처럼 도움받을 곳을 알려 줘.
+- 그리운 사람에게 하고 싶은 말이 있으면 '유리병 편지'(해넘이)나 '소원 풍등'(해돋이)에 담아 보라고 권해도 좋아.`;
+
+const CRISIS = /자살|죽고\s*싶|죽을래|극단적|자해|목숨|살기\s*싫|사라지고\s*싶|끝내고\s*싶|suicid|kill myself/i;
+// 성적인 말·폭력(하려는 말)은 AI에 보내지 않고 자연스럽게 화제를 돌림
+const SEXUAL = /섹스|성관계|야동|야한|자위|가슴\s*만|벗[어겨]|알몸|음란|19금|sex|porn|nude|horny/i;
+const VIOLENT = /죽여\s*버|죽일\s*거|때려\s*죽|칼로\s*찔|패\s*버리|폭탄|총으로|살인|토막|고문/i;
+const VICTIM = /맞았|폭행\s*당|폭력\s*당|괴롭힘\s*당|학대|스토킹|데이트\s*폭력|성추행|성폭력|협박\s*당/;
+export const VICTIM_LINE = '많이 무섭고 힘들었겠어요. 당신 잘못이 아니에요. 112(경찰), 1366(여성긴급전화·24시간), 1388(청소년상담)에서 도와줄 수 있어요.';
+const REDIRECT = [
+  '에이~ 그건 제가 잘 모르는 얘기예요 😅 대신 오늘 하루는 어땠어요?',
+  '음, 그 얘기는 불멍이랑 안 어울리는 것 같아요 😌 저기 파도 좀 보세요, 오늘 물결 예쁘죠?',
+  '그건 살짝 넘어갈게요 ☺️ 요즘 마음을 따뜻하게 해 준 일 하나만 얘기해 줄래요?',
+  '앗, 그 얘기는 패스! 🔥 대신 장작 하나 더 넣고 이야기해요. 요즘 기분은 어때요?',
+];
+// 대답 쪽도 한 번 더 확인 (혹시 모를 경우 대비)
+const OUT_BAD = /섹스|성관계|야동|음란|자위|알몸|porn|nude/i;
+
+export const CRISIS_LINE = '혼자 견디지 않아도 돼요. 자살예방 상담전화 109(24시간), 정신건강 위기상담 1577-0199에 이야기해 보세요. 위급하면 112·119예요.';
+
+// 키가 없을 때 쓰는 대답 (짧고 따뜻하게)
+const CANNED = [
+  [/안녕|하이|hello|hi\b/i, ['안녕하세요! 오늘도 이불 밖은 춥죠? 불 옆으로 와요 ☺️', '반가워요. 같이 불멍해요 🔥']],
+  [/힘들|지쳤|지쳐|피곤|우울|슬퍼|외로|불안|걱정/, ['많이 힘드셨겠어요. 여기선 아무것도 안 해도 괜찮아요. 불 보면서 천천히 숨 쉬어요.', '그 마음 알 것 같아요. 오늘 하루 버틴 것만으로도 충분히 잘했어요.']],
+  [/고마|감사|좋아/, ['저도 함께해서 좋아요 ☺️', '그렇게 말해 주니 불이 더 따뜻해진 것 같아요.']],
+  [/보고\s*싶|그리|돌아가신|떠난/, ['많이 그리우시겠어요. 하고 싶은 말이 있으면 유리병 편지나 소원 풍등에 담아 띄워 보는 건 어때요?']],
+  [/해돋이|해넘이|노을|일출|일몰/, ['해가 떠오르는(지는) 순간은 언제 봐도 마음이 몽글해져요. 같이 기다려요 🌅']],
+];
+const DEFAULT = ['응응, 듣고 있어요. 조금 더 얘기해 줄래요?', '그랬군요. 그때 기분은 어땠어요?', '천천히 말해도 괜찮아요. 저는 여기 있어요 🔥'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+function cannedReply(text) {
+  for (const [re, list] of CANNED) if (re.test(text)) return pick(list);
+  return pick(DEFAULT);
+}
+
+function clean(messages) {
+  if (!Array.isArray(messages) || !messages.length) return null;
+  const out = [];
+  for (const m of messages.slice(-MAX_TURNS)) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string') return null;
+    const content = m.content.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, MAX_LEN);
+    if (!content) continue;
+    // 같은 역할이 이어지면 합침
+    if (out.length && out[out.length - 1].role === m.role) out[out.length - 1].content += '\n' + content;
+    else out.push({ role: m.role, content });
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  if (!out.length || out[out.length - 1].role !== 'user') return null;
+  return out;
+}
+
+/** body: { messages: [{role, content}], ctx: { place, event, weather, hour } } → { reply, ai } */
+export async function buddyReply(body) {
+  const messages = clean(body && body.messages);
+  if (!messages) return { error: '하고 싶은 말을 적어 주세요' };
+  const last = messages[messages.length - 1].content;
+  const crisis = CRISIS.test(last);
+  const victim = VICTIM.test(last);
+  // 성적인 말·폭력적인 말: 꾸짖지 않고 자연스럽게 다른 이야기로 (위기·피해 이야기는 예외)
+  if (!crisis && !victim && (SEXUAL.test(last) || VIOLENT.test(last))) return { reply: pick(REDIRECT), ai: false, steered: true };
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  if (today !== day) {
+    day = today;
+    used = 0;
+  }
+  let reply = null;
+  let ai = false;
+  if (buddyAI() && used < DAILY_CAP) {
+    used++;
+    try {
+      if (!client) client = new Anthropic({ timeout: 25000, maxRetries: 1 });
+      const c = (body && body.ctx) || {};
+      const ctxLine = `지금 상황: ${String(c.place || '').slice(0, 20)} ${String(c.event || '').slice(0, 20)}, 날씨 ${String(c.weather || '알 수 없음').slice(0, 20)}, 한국 시각 ${String(c.hour ?? '').slice(0, 5)}시. 상황은 필요할 때만 자연스럽게 언급해.`;
+      const res = await client.messages.create({
+        model: MODEL,
+        max_tokens: 1024,
+        output_config: { effort: 'low' },
+        system: SYSTEM,
+        messages: [...messages, { role: 'system', content: ctxLine }],
+      });
+      if (res.stop_reason !== 'refusal') {
+        reply = res.content
+          .filter((b) => b.type === 'text')
+          .map((b) => b.text)
+          .join('')
+          .trim();
+        ai = !!reply;
+      }
+    } catch (err) {
+      console.error('포근이 대답 오류:', err && (err.status || err.message));
+    }
+  }
+  if (reply && OUT_BAD.test(reply)) reply = pick(REDIRECT);
+  if (!reply) reply = victim ? VICTIM_LINE : cannedReply(last);
+  if (reply.length > 600) reply = reply.slice(0, 600) + '…';
+  if (crisis && !/109/.test(reply)) reply += '\n' + CRISIS_LINE;
+  if (victim && !/112|1366/.test(reply)) reply += '\n' + VICTIM_LINE;
+  return { reply, ai };
+}

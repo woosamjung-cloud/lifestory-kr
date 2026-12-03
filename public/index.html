@@ -217,6 +217,7 @@
     <button class="btn wide" id="menu-shop">🎁 상점 · 내 아이템</button>
     <button class="btn wide" id="menu-nick">🙂 별명 · 이름표</button>
     <button class="btn wide" id="menu-music" hidden>🎵 우리 음악</button>
+    <button class="btn wide" id="menu-buddy" hidden>🧸 AI 친구 포근이와 이야기하기</button>
     <button class="btn wide" id="menu-notify">🔔 해돋이·해넘이 알림 · 홈 화면에 놓기</button>
     <button class="btn wide" id="menu-feedback">⭐ 별점 · 건의하기</button>
     <button class="btn wide" id="show-help">이용 안내</button>
@@ -415,6 +416,22 @@
       <button type="button" class="btn ghost" id="region-clear">고르지 않을래요</button>
       <button type="button" class="btn" id="region-close">닫기</button>
     </div>
+  </dialog>
+
+  <!-- AI 친구 포근이 -->
+  <dialog id="buddydlg" class="modal buddy-modal">
+    <div class="bd-head">
+      <h3>🧸 포근이 <span class="bd-tag">AI 친구</span></h3>
+      <button type="button" class="bd-x" id="bd-close" aria-label="닫기">✕</button>
+    </div>
+    <p class="muted tiny bd-note">AI라서 틀릴 수 있어요. 대화는 저장하지 않아요. 많이 힘들 땐 <b>109</b>(자살예방 상담전화, 24시간)에 이야기해 보세요.</p>
+    <p class="muted tiny" id="bd-ai" hidden>지금은 포근이가 짧은 말만 할 수 있어요.</p>
+    <div class="bd-list" id="bd-list" aria-live="polite"></div>
+    <form class="bd-form" id="bd-form">
+      <input id="bd-input" maxlength="400" autocomplete="off" placeholder="포근이에게 말 걸기" aria-label="포근이에게 보낼 말">
+      <button class="btn primary" id="bd-send">보내기</button>
+    </form>
+    <button type="button" class="btn ghost small bd-off" id="bd-off">포근이 잠깐 쉬게 하기</button>
   </dialog>
 
   <!-- 잠금화면 알림 · 홈 화면에 놓기 -->

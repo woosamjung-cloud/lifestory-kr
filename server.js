@@ -14,6 +14,7 @@ import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
 import * as push from './push.js';
+import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME } from './buddy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -870,6 +871,9 @@ function json(res, code, body) {
   res.end(JSON.stringify(body));
 }
 const postHits = new Map(); // IP별 분당 요청 수 제한
+const buddyHits = new Map(); // 포근이 대화: IP별 5분에 몇 번
+const BUDDY_PER_5MIN = Number(process.env.BUDDY_PER_5MIN || 20);
+setInterval(() => buddyHits.clear(), 3600000).unref();
 setInterval(() => postHits.clear(), 60000).unref();
 
 // 메일 링크에 넣을 사이트 주소 (도메인을 연결하면 PUBLIC_URL 환경변수로 고정)
@@ -981,6 +985,24 @@ function route(req, res) {
       .catch(() => go('/?loginerr=1'));
     return;
   }
+  // AI 상담친구 포근이 (대화는 저장하지 않음)
+  if (url.pathname === '/api/buddy') {
+    if (!buddyEnabled()) return json(res, 404, { error: '없는 주소예요' });
+    if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
+    const ip = clientIp(req);
+    const now = Date.now();
+    const hb = (buddyHits.get(ip) || []).filter((t) => now - t < 300000);
+    if (hb.length >= BUDDY_PER_5MIN) return json(res, 429, { error: '포근이가 잠깐 숨 고르는 중이에요. 조금 뒤에 다시 말 걸어 주세요' });
+    hb.push(now);
+    buddyHits.set(ip, hb);
+    readJson(req)
+      .then((body) => {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return json(res, 400, { error: '잘못된 요청이에요' });
+        return buddyReply(body).then((r) => json(res, r.error ? 400 : 200, r));
+      })
+      .catch(() => json(res, 500, { error: '서버 오류' }));
+    return;
+  }
   // 잠금화면 알림 (해돋이·해넘이 10분 전)
   if (url.pathname.startsWith('/api/push/')) {
     const r2 = url.pathname.slice('/api/push/'.length);
@@ -1021,7 +1043,7 @@ function route(req, res) {
   }
   if (url.pathname === '/api/config') {
     // 화면에서 쓰는 공개 설정 (구글 지도 키는 브라우저용이라 공개돼도 되고, 구글 콘솔에서 사이트 주소로 제한함)
-    return json(res, 200, { mapsKey: process.env.GOOGLE_MAPS_KEY || null });
+    return json(res, 200, { mapsKey: process.env.GOOGLE_MAPS_KEY || null, buddy: buddyEnabled() ? { name: BUDDY_NAME, ai: buddyAI() } : null });
   }
   if (url.pathname === '/api/status') {
     const body = Object.fromEntries(

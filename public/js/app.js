@@ -22,6 +22,7 @@ import { t, tOr, getLang, setLang, applyI18n, startAutoTranslate, LANGS, L } fro
 import { COUNTRIES, DESTINATIONS } from './countries.js';
 import { Ambience } from './ambience.js';
 import { Music } from './music.js';
+import { setupBuddy } from './buddy.js';
 import { isIOS, isStandalone, pushSupported, canInstall, onInstallChange, promptInstall, setAlerts, resyncAlerts } from './notify.js';
 
 const $ = (id) => document.getElementById(id);
@@ -306,12 +307,45 @@ function destText(key, now) {
   const mins = Math.floor(-diff / 60000);
   return { ev, kind, label: t(`dest.done.${kind}`), count: mins < 1 ? t('dest.justnow') : t('dest.ago', { m: mins }) };
 }
+// ---------- AI 친구 포근이 ----------
+let buddy = null;
+function initBuddy(info) {
+  if (!info || buddy) return;
+  buddy = setupBuddy({
+    scene,
+    state,
+    store,
+    toast,
+    $,
+    info,
+    ctx: () => {
+      const ev = state.event;
+      const w = scene.weather || {};
+      const hour = new Date(realNow().getTime() + 9 * 3600e3).getUTCHours();
+      return {
+        place: ev ? ev.place : '',
+        placeName: ev ? PLACES[ev.place].name : '',
+        eventName: ev ? PLACES[ev.place].eventName : '',
+        weather: w.label || '',
+        rain: (w.pty || 0) > 0,
+        stormy: (w.wind || 0) >= 14,
+        light: scene.light ?? 1,
+        hour,
+      };
+    },
+  });
+  if (state.screen === 'ride') buddy.react.arrive();
+}
+
 // ---------- 이불특급열차 노선도 ----------
 let homeRegion = store.get('homeRegion', null); // REGIONS 키 (기기에만 저장)
 let gmaps = null; // 구글 지도 (키가 있고 잘 불러왔을 때만)
 fetch('api/config')
   .then((r) => r.json())
-  .then((c) => c && c.mapsKey && loadGoogleMaps(c.mapsKey))
+  .then((c) => {
+    initBuddy(c && c.buddy);
+    return c && c.mapsKey && loadGoogleMaps(c.mapsKey);
+  })
   .then((g) => {
     if (!g) return;
     gmaps = g;
@@ -589,6 +623,7 @@ function frame(ts) {
   state.lastElev = sun.elevation;
   if (crossed && state.screen === 'ride') {
     scene.celebrate();
+    if (buddy) buddy.react.sunMoment();
     toast(ev.kind === 'sunrise' ? (ev.special ? `🎉 ${ev.special}! 새해 복 많이 받으세요` : '☀️ 해가 떴어요!') : '🌇 해가 졌어요. 오늘도 수고했어요');
     $('act-card').classList.add('glow');
     setTimeout(() => $('act-card').classList.remove('glow'), 20000);
@@ -703,6 +738,7 @@ function refreshPicker() {
 function show(screen) {
   state.screen = screen;
   if (screen !== 'home') $('a2hs').hidden = true;
+  if (buddy) screen === 'ride' ? buddy.react.arrive() : buddy.react.leave();
   for (const id of ['home', 'ticket', 'ride']) $(id).classList.toggle('active', id === screen);
   $('queue').hidden = !(screen === 'ride' && state.queuePos);
 }
@@ -940,6 +976,7 @@ $('home-close').addEventListener('click', () => {
 $('act-cheer').addEventListener('click', () => {
   logTrip('cheers');
   scene.cheerAt(scene.mySlot, true);
+  if (buddy) buddy.react.cheer();
   ambience.cheer(2, 1);
   net.cheer();
   if (navigator.vibrate) navigator.vibrate(20);
@@ -1739,6 +1776,8 @@ canvasEl.addEventListener('pointerup', (e) => {
   if (dist < 14) {
     // 짧게 누름
     if (scene.nearFire(wx, e.clientY)) return addWood();
+    // AI 친구 포근이를 누르면 이야기
+    if (buddy && scene.buddyAt(wx, e.clientY)) return buddy.open();
     // 다른 사람을 누르면 한마디·하트
     const who = scene.personAt(wx, e.clientY);
     if (who) return openPersonMenu(who, e.clientX, e.clientY);
@@ -1781,6 +1820,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     const dir = Math.max(-1, Math.min(1, dx / Math.abs(dy)));
     scene.skipStone(scene.mySlot, dir, n, true);
     if (scene.throws && scene.throws[scene.throws.length - 1].rock) return; // 바위에 맞으면 기록 없음
+    if (buddy) buddy.react.stone(n);
     const best = store.get('stoneBest', 0);
     if (n > best) {
       store.set('stoneBest', n);
