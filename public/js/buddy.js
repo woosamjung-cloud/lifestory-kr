@@ -138,7 +138,10 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
   function expand() {
     open_ = true;
     paint();
-    if (!needCoin) setTimeout(() => input.focus(), 30);
+    if (!needCoin) {
+      if (touch) applyKb(lastKb || window.innerHeight * 0.42); // 키보드 올라오기 전에 미리 위로 (아이폰이 화면을 밀어 올리지 않게)
+      input.focus(); // 누른 순간 바로 (아이폰은 그래야 키보드가 뜸)
+    }
     idle();
   }
   function collapse() {
@@ -161,28 +164,57 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
   // 나·포근이·말풍선이 키보드에 가리지 않게 (키보드가 내려가면 제자리)
   const canvas = $('scene');
   const vv = window.visualViewport;
-  function fitKeyboard() {
-    const kb = vv && open_ ? Math.max(0, window.innerHeight - (vv.offsetTop + vv.height)) : 0;
+  // 아이폰은 키보드가 다 올라온 뒤에야 높이를 알려 줄 때가 있어서(처음엔 특히),
+  // 휴대폰이면 말 걸기 칸을 여는 순간 지난번 키보드 높이(없으면 화면의 42%)만큼 미리 올려 두고,
+  // 실제 높이를 알게 되면 그 값으로 맞춤
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  let lastKb = Number(store.get('kbH', 0)) || 0;
+  let pollT = null;
+  function measure() {
+    if (!vv) return 0;
+    return Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+  }
+  function applyKb(kb) {
     if (kb < 60) {
       bar.style.bottom = '';
       canvas.style.transform = '';
       ride.classList.remove('typing');
+      document.body.classList.remove('kb-up');
       return;
     }
-    bar.style.bottom = `${kb + 8}px`;
+    bar.style.bottom = `${Math.round(kb + 8)}px`;
     ride.classList.add('typing');
-    const visBottom = vv.offsetTop + vv.height; // 키보드 위 보이는 곳의 맨 아래
-    const barTop = visBottom - bar.offsetHeight - 8;
+    document.body.classList.add('kb-up');
+    const visBottom = window.innerHeight - kb; // 키보드 위 보이는 곳의 맨 아래
+    const barTop = visBottom - (bar.offsetHeight || 50) - 8;
     const people = Math.max(scene.mySlot ? scene.mySlot.y : 0, scene.buddySlot ? scene.buddySlot.y : 0);
     const shift = Math.max(0, people + 14 - barTop);
     canvas.style.transform = shift ? `translateY(${-Math.round(shift)}px)` : '';
+  }
+  function fitKeyboard() {
+    if (!open_) return applyKb(0);
+    const typing = document.activeElement === input;
+    const kb = measure();
+    if (kb >= 60) {
+      if (Math.abs(kb - lastKb) > 4) store.set('kbH', Math.round(kb));
+      lastKb = kb;
+      return applyKb(kb);
+    }
+    // 아직 높이를 못 받았으면 짐작한 높이로 (휴대폰에서 입력 중일 때만)
+    applyKb(typing && touch ? lastKb || window.innerHeight * 0.42 : 0);
   }
   if (vv) {
     vv.addEventListener('resize', fitKeyboard);
     vv.addEventListener('scroll', fitKeyboard);
   }
-  input.addEventListener('focus', () => [100, 350, 700].forEach((t) => setTimeout(fitKeyboard, t)));
+  input.addEventListener('focus', () => {
+    fitKeyboard();
+    clearInterval(pollT);
+    pollT = setInterval(() => (document.activeElement === input ? fitKeyboard() : (clearInterval(pollT), fitKeyboard())), 250);
+  });
   input.addEventListener('blur', () => setTimeout(fitKeyboard, 120));
+  // 보내기 버튼을 눌러도 입력칸에서 손을 떼지 않게 (키보드가 내려갔다 올라오지 않게)
+  sendBtn.addEventListener('pointerdown', (e) => document.activeElement === input && e.preventDefault());
   talkBtn.addEventListener('click', expand);
   $('bd-x').addEventListener('click', collapse);
   paint();

@@ -403,7 +403,7 @@ textarea { resize: none; line-height: 1.5; }
 .bd-bar[hidden] { display: none; }
 #ride.talking .actions { visibility: hidden; }
 /* 키보드가 올라와 있는 동안: 가운데 버튼들은 잠깐 숨기고 그림만 */
-#ride.typing .itembar { visibility: hidden; }
+#ride.typing .itembar, body.kb-up #toast { visibility: hidden; }
 #scene { transition: transform 0.25s ease-out; }
 .bd-bar input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: #3b2a20; outline: none; font-family: "Gowun Batang", serif; }
 .bd-bar input::placeholder { color: #9a8573; }
