@@ -145,7 +145,13 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     }
     idle();
   }
+  // 이야기를 닫으면 남겨 둔 말풍선은 3초 뒤 스르르
+  function fadeChat() {
+    const now = performance.now();
+    for (const b of scene.bubbles || []) if (b.slot === scene.mySlot || b.slot === scene.buddySlot) b.life = Math.min(b.life || 6, (now - b.t0) / 1000 + 3);
+  }
   function collapse() {
+    fadeChat();
     open_ = false;
     input.blur();
     clearTimeout(idleTimer);
@@ -225,6 +231,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     const n = !!(on && scene.buddy && state.screen === 'ride' && scene.buddyNear());
     if (n === near) return;
     near = n;
+    if (!n && open_) fadeChat();
     if (!n) open_ = false;
     paint();
     if (!n) {
@@ -263,7 +270,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     if (!text) return;
     input.value = '';
     scene.bubbles = (scene.bubbles || []).filter((x) => x.slot !== scene.buddySlot); // 한 번에 한 말씩
-    scene.bubbleAt(scene.mySlot, text, true, Math.max(5000, text.length * 160));
+    scene.bubbleAt(scene.mySlot, text, true, 60000);
     history.push({ role: 'user', content: text.slice(0, 400) });
     sending = true;
     sendBtn.disabled = true;
@@ -280,8 +287,8 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
           history.pop();
           setNeedCoin(true);
         } else history.push({ role: 'assistant', content: r.body.reply });
-        scene.bubbles = (scene.bubbles || []).filter((x) => x.slot !== scene.mySlot); // 내 말풍선은 내리고 대답만 크게
-        scene.bubbleAt(scene.buddySlot, r.body.reply);
+        // 내 말과 대답을 함께 남겨 둠 (다음 말을 할 때까지, 최대 1분). 겹치면 내 말이 위로 비켜 올라가 대화 순서대로 보임
+        scene.bubbleAt(scene.buddySlot, r.body.reply, false, Math.min(60000, Math.max(25000, r.body.reply.length * 250)));
         showLeft(r.body);
       }
     } catch {
