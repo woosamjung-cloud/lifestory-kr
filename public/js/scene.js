@@ -2434,8 +2434,18 @@ export class Scene {
   bubbleAt(slot, text, self = false, ms = 0) {
     if (!slot) return;
     text = String(text || '');
-    this.bubbles = (this.bubbles || []).filter((b) => b.slot !== slot);
+    // 같은 사람의 앞 말풍선은 바로 지우지 않고 위로 스르르 올라가며 사라지게
+    const now = performance.now();
+    this.bubbles = (this.bubbles || []).filter((b) => !(b.slot === slot && (b.out || b.text === '…'))); // 떠나는 중이던 것·'…'은 바로 정리
+    for (const b of this.bubbles) if (b.slot === slot) this.fadeBubble(b, now);
     this.bubbles.push({ slot, text, self, t0: performance.now(), life: (ms || Math.min(22000, Math.max(6000, text.length * 140))) / 1000 });
+  }
+
+  // 말풍선을 지금부터 1.2초 동안 위로 올라가며 사라지게
+  fadeBubble(b, now = performance.now()) {
+    if (b.out) return;
+    b.out = true;
+    b.life = Math.min(b.life || 6, (now - b.t0) / 1000 + 1.2);
   }
 
   // 말풍선 글을 폭에 맞춰 여러 줄로 (최대 7줄)
@@ -2490,6 +2500,7 @@ export class Scene {
       const lh = fs * (big ? 1.45 : 1.35);
       const h = Math.max(22, sl.s * 0.3, lines.length * lh + (big ? 16 : 10));
       const x = Math.max(this.camX + 6, Math.min(this.camX + this.W - tw - 6, sl.x - tw / 2));
+      const leave = clamp(1 - (life - age) / 1.2); // 마지막 1.2초: 0→1
       let y = sl.y - sl.s * (b.self ? 2.05 : 1.55) - h - (1 - clamp(age / 0.3)) * 6; // 내 말풍선은 "나" 이름표 위로
       for (let k = 0; k < 6; k++) {
         const hit = placed.find((r) => x < r.x + r.w + 4 && x + tw + 4 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y);
@@ -2498,7 +2509,9 @@ export class Scene {
       }
       y = Math.max(8, y);
       placed.push({ x, y, w: tw, h });
-      items.push({ b, sl, big, fs, font, pad, lines, tw, lh, h, x, y, a: clamp(age / 0.3) * clamp((life - age) / 0.8) });
+      const ease = leave * leave * (3 - 2 * leave);
+      y -= ease * (big ? 34 : 22); // 사라질 때 위로 살짝 떠오름
+      items.push({ b, sl, big, fs, font, pad, lines, tw, lh, h, x, y, a: clamp(age / 0.3) * (1 - ease) });
     }
     for (const it of items.reverse()) {
       const { b, sl, big, font, pad, lines, tw, lh, h, x, y } = it;

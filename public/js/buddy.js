@@ -148,7 +148,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
   // 이야기를 닫으면 남겨 둔 말풍선은 3초 뒤 스르르
   function fadeChat() {
     const now = performance.now();
-    for (const b of scene.bubbles || []) if (b.slot === scene.mySlot || b.slot === scene.buddySlot) b.life = Math.min(b.life || 6, (now - b.t0) / 1000 + 3);
+    for (const b of scene.bubbles || []) if (b.slot === scene.mySlot || b.slot === scene.buddySlot) b.life = Math.min(b.life || 6, (now - b.t0) / 1000 + 3); // 마지막 1.2초는 위로 떠오르며
   }
   function collapse() {
     fadeChat();
@@ -269,7 +269,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     const text = input.value.trim();
     if (!text) return;
     input.value = '';
-    scene.bubbles = (scene.bubbles || []).filter((x) => x.slot !== scene.buddySlot); // 한 번에 한 말씩
+    for (const x of scene.bubbles || []) if (x.slot === scene.buddySlot) scene.fadeBubble(x); // 앞 대답은 위로 올라가며 사라짐
     scene.bubbleAt(scene.mySlot, text, true, 60000);
     history.push({ role: 'user', content: text.slice(0, 400) });
     sending = true;
