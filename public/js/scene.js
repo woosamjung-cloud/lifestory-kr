@@ -2467,37 +2467,66 @@ export class Scene {
     return lines.length ? lines : [''];
   }
 
+  // 말풍선: 서로 겹치면 오래된 것을 위로 비켜 올림.
+  // 포근이와 이야기 중(chatMode)에는 나·포근이 말풍선을 크고 진하게 (읽기 쉽게)
   drawBubbles(ctx, t) {
     if (!this.bubbles || !this.bubbles.length) return;
     this.bubbles = this.bubbles.filter((b) => t - b.t0 < (b.life || 6) * 1000);
-    for (const b of this.bubbles) {
+    const placed = [];
+    const items = [];
+    // 새 말풍선부터 자리를 잡고(제자리), 겹치는 오래된 말풍선은 그 위로
+    for (const b of [...this.bubbles].sort((p, q) => q.t0 - p.t0)) {
       const age = (t - b.t0) / 1000;
       const life = b.life || 6;
-      const a = clamp(age / 0.3) * clamp((life - age) / 0.8);
       const sl = b.slot;
-      ctx.save();
-      ctx.globalAlpha = a;
-      const fs = Math.max(12, sl.s * 0.17);
-      ctx.font = `${fs}px "Gowun Batang", serif`;
-      const maxW = Math.min(this.W * 0.72, 320);
-      const lines = this.wrapText(ctx, b.text, maxW - 18);
-      const tw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 18;
-      const lh = fs * 1.35;
-      const h = Math.max(22, sl.s * 0.3, lines.length * lh + 10);
+      const big = this.chatMode && (sl === this.buddySlot || sl === this.mySlot);
+      const fs = big ? clamp(sl.s * 0.24, 15, 18) : Math.max(12, sl.s * 0.17);
+      const font = `${big ? 600 : 400} ${fs}px "Gowun Batang", serif`;
+      ctx.font = font;
+      const pad = big ? 13 : 9;
+      const maxW = big ? Math.min(this.W * 0.86, 380) : Math.min(this.W * 0.72, 320);
+      const lines = this.wrapText(ctx, b.text, maxW - pad * 2);
+      const tw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2;
+      const lh = fs * (big ? 1.45 : 1.35);
+      const h = Math.max(22, sl.s * 0.3, lines.length * lh + (big ? 16 : 10));
       const x = Math.max(this.camX + 6, Math.min(this.camX + this.W - tw - 6, sl.x - tw / 2));
-      const y = Math.max(8, sl.y - sl.s * (b.self ? 2.05 : 1.55) - h - (1 - clamp(age / 0.3)) * 6); // 내 말풍선은 "나" 이름표 위로
-      ctx.fillStyle = b.self ? 'rgba(255,243,214,0.95)' : 'rgba(255,255,255,0.95)';
+      let y = sl.y - sl.s * (b.self ? 2.05 : 1.55) - h - (1 - clamp(age / 0.3)) * 6; // 내 말풍선은 "나" 이름표 위로
+      for (let k = 0; k < 6; k++) {
+        const hit = placed.find((r) => x < r.x + r.w + 4 && x + tw + 4 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y);
+        if (!hit) break;
+        y = hit.y - h - 8;
+      }
+      y = Math.max(8, y);
+      placed.push({ x, y, w: tw, h });
+      items.push({ b, sl, big, fs, font, pad, lines, tw, lh, h, x, y, a: clamp(age / 0.3) * clamp((life - age) / 0.8) });
+    }
+    for (const it of items.reverse()) {
+      const { b, sl, big, font, pad, lines, tw, lh, h, x, y } = it;
+      ctx.save();
+      ctx.globalAlpha = it.a;
+      ctx.font = font;
+      if (big) {
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 2;
+      }
+      ctx.fillStyle = b.self ? 'rgba(255,240,205,0.98)' : big ? 'rgba(255,255,255,0.98)' : 'rgba(255,255,255,0.95)';
       roundRect(ctx, x, y, tw, h, lines.length > 1 ? Math.min(16, h / 2) : h / 2);
       ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(sl.x - 5, y + h - 1);
-      ctx.lineTo(sl.x, y + h + 7);
-      ctx.lineTo(sl.x + 5, y + h - 1);
-      ctx.fill();
-      ctx.fillStyle = '#3b2a20';
+      ctx.shadowColor = 'transparent';
+      // 꼬리: 말한 사람 쪽으로 (비켜 올라간 말풍선은 꼬리 없이)
+      const tailX = clamp(sl.x, x + 14, x + tw - 14);
+      if (y + h < sl.y - sl.s * 1.2) {
+        ctx.beginPath();
+        ctx.moveTo(tailX - 6, y + h - 1);
+        ctx.lineTo(tailX, y + h + 8);
+        ctx.lineTo(tailX + 6, y + h - 1);
+        ctx.fill();
+      }
+      ctx.fillStyle = big ? '#24170f' : '#3b2a20';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      lines.forEach((l, i) => ctx.fillText(l, x + 9, y + h / 2 + 1 + (i - (lines.length - 1) / 2) * lh));
+      lines.forEach((l, i) => ctx.fillText(l, x + pad, y + h / 2 + 1 + (i - (lines.length - 1) / 2) * lh));
       ctx.restore();
     }
   }

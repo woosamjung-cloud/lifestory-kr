@@ -42,7 +42,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
   // 가끔 혼자 하는 일 (불멍을 방해하지 않게 2~4분에 한 번)
   function act() {
     apply();
-    if (!scene.buddy || document.hidden) return;
+    if (!scene.buddy || document.hidden || open_) return; // 이야기 중엔 혼자 하는 일 쉼
     const sl = scene.buddySlot;
     const r = Math.random();
     const c = ctx();
@@ -127,6 +127,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     talkBtn.hidden = !near || open_;
     bar.hidden = !open_;
     ride.classList.toggle('talking', open_);
+    scene.chatMode = open_; // 이야기 중엔 말풍선 크게
     input.hidden = needCoin;
     sendBtn.classList.toggle('coin', needCoin);
     sendBtn.textContent = needCoin ? '🪙 동전 1개로 더 이야기하기' : '➤';
@@ -261,6 +262,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     const text = input.value.trim();
     if (!text) return;
     input.value = '';
+    scene.bubbles = (scene.bubbles || []).filter((x) => x.slot !== scene.buddySlot); // 한 번에 한 말씩
     scene.bubbleAt(scene.mySlot, text, true, Math.max(5000, text.length * 160));
     history.push({ role: 'user', content: text.slice(0, 400) });
     sending = true;
