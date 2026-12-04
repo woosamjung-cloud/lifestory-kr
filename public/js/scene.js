@@ -6,6 +6,7 @@ import { drawCritterFast, drawPet, drawWalker, drawPettingArm, BREEDS, drawRainc
 import { localizeCtx } from './i18n.js';
 import { cameraFor } from './camera.js';
 import { NightSky } from './nightsky.js';
+import { Whale } from './whale.js';
 import { SeaLife } from './sealife.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -310,6 +311,7 @@ export class Scene {
     this.time = new Date();
     this.people = []; // 다른 승객 [{id, seat, char, color}]
     this.buddy = null; // AI 친구 포근이 (내 화면에만 보임) {char, color, hair, pet, name}
+    this.whale = new Whale(); // 한 달에 한 번, 빛나는 바다의 밤
     this.buddySlot = { x: 0, y: 0, s: 1, buddy: true };
     this.labels = new Map(); // 좌석 -> [별명, 친구 이름] (본인이 이름표를 켠 사람만)
     this.sea = new SeaLife(); // 가끔 지나가는 배, 튀어 오르는 돌고래·참치·물고기
@@ -764,51 +766,14 @@ export class Scene {
     this.drawSunRays(ctx, sun, e, cover, horizonY, nowMs);
     this.safe('비행기', ctx, () => this.drawPlanes(ctx, nowMs, light, wx, horizonY, sun));
 
-    // 해
+    // 해 (물리 근사: 공기를 지나는 길이·구름 두께에 따라 색·밝기·눈부심이 정해짐)
     const sunR = sun.r;
     if (sun.y - sunR < horizonY) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, W, horizonY);
       ctx.clip();
-      ctx.globalAlpha = 1 - clamp((cover - 0.4) * 1.3, 0, 0.75);
-      const low = clamp(1 - e / 6); // 수평선에 가까울수록 1
-      // 은은한 빛무리 (낮은 해는 테두리가 또렷하고 빛무리는 좁게)
-      const gr = sunR * (2.2 + 2.5 * (1 - low) + 1.5 * low * glowK);
-      const glow = ctx.createRadialGradient(sun.x, sun.y, sunR * 0.95, sun.x, sun.y, gr);
-      glow.addColorStop(0, `rgba(255,${Math.round(200 - 50 * low)},${Math.round(90 - 40 * low)},${0.5 + 0.2 * low})`);
-      glow.addColorStop(0.3, `rgba(255,120,40,${0.22 * glowK})`);
-      glow.addColorStop(1, 'rgba(255,100,40,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(sun.x - gr, sun.y - gr, gr * 2, gr * 2);
-      // 해 원반: 가운데 노랑 → 테두리 주황 (낮을수록 진하고 붉게)
-      const disk = ctx.createRadialGradient(sun.x, sun.y - sunR * 0.15, 0, sun.x, sun.y, sunR);
-      disk.addColorStop(0, rgb(mix([255, 248, 170], [255, 252, 235], clamp((e - 3) / 10))));
-      disk.addColorStop(0.55, rgb(mix([255, 214, 40], [255, 240, 190], clamp((e - 3) / 10))));
-      disk.addColorStop(1, rgb(mix([255, 120, 20], [255, 225, 160], clamp((e - 2) / 10))));
-      ctx.fillStyle = disk;
-      ctx.beginPath();
-      // 대기 굴절로 수평선 근처의 해는 살짝 납작해 보임
-      ctx.ellipse(sun.x, sun.y, sunR, sunR * (1 - 0.1 * low), 0, 0, Math.PI * 2);
-      ctx.fill();
-      // 눈부심은 해가 충분히 높을 때만 (낮은 해는 사진처럼 맨눈으로 볼 수 있는 원반)
-      const glare = clamp((e - 3) / 5) * (1 - clamp((cover - 0.3) * 1.4));
-      if (glare > 0.02) {
-        ctx.globalCompositeOperation = 'lighter';
-        const hot = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, sunR * 1.1);
-        hot.addColorStop(0, `rgba(255,255,245,${0.9 * glare})`);
-        hot.addColorStop(1, 'rgba(255,240,200,0)');
-        ctx.fillStyle = hot;
-        ctx.fillRect(sun.x - sunR * 1.2, sun.y - sunR * 1.2, sunR * 2.4, sunR * 2.4);
-        const br = sunR * 10;
-        const bloom = ctx.createRadialGradient(sun.x, sun.y, sunR, sun.x, sun.y, br);
-        bloom.addColorStop(0, `rgba(255,240,200,${0.45 * glare})`);
-        bloom.addColorStop(0.3, `rgba(255,220,170,${0.15 * glare})`);
-        bloom.addColorStop(1, 'rgba(255,210,160,0)');
-        ctx.fillStyle = bloom;
-        ctx.fillRect(sun.x - br, sun.y - br, br * 2, br * 2);
-        ctx.globalCompositeOperation = 'source-over';
-      }
+      this.drawSun(ctx, sun, sunR, e, cover, wx, nowMs, horizonY);
       ctx.restore();
     }
 
@@ -1002,6 +967,7 @@ export class Scene {
 
     // 바다 위 작은 이벤트 (거리·날씨·낮밤에 맞춰 가끔)
     this.safe('바다 이벤트', ctx, () => this.sea.draw(ctx, { W, horizonY, shoreY, now: nowMs, light, wx: this.weather, place: this.place, shift: this.farShift || 0, time: this.time, windDir: this.windDir() }));
+    this.safe('고래', ctx, () => this.whale.draw(ctx, { W, horizonY, shoreY, now: nowMs, time: this.time, light, cond: this.sea.cond, shift: this.farShift || 0 }));
 
     // ---------- 여기부터 넓은 해변(월드): 카메라만큼 옆으로 옮겨서 그림 ----------
     ctx.save();
@@ -3489,6 +3455,111 @@ export class Scene {
   }
 
   // 빛내림: 해가 구름 사이로 비칠 때 부채꼴로 퍼지는 빛줄기 (아주 은은하게 숨 쉬듯)
+  // 해의 빛 계산 (물리 근사)
+  // - 공기 질량(Kasten-Young): 해가 낮을수록 빛이 지나는 공기가 길어짐 (수평선 약 38배)
+  // - 레일리·에어로졸 산란: 파란빛이 먼저 흩어져 낮은 해는 주황·빨강, 높은 해는 흰빛
+  // - 눈은 아주 밝은 빛에 포화되므로 1-exp(-노출×빛)으로 화면 밝기로 바꿈 (그래서 조금만 올라와도 눈부심)
+  // - 구름: 구름 두께(광학 깊이)만큼 곧은 빛이 줄고, 대신 구름 속에서 퍼진 뿌연 빛무리가 생김
+  sunLight(e, cover, wx, nowMs) {
+    const el = Math.max(-0.8, e);
+    const airmass = 1 / (Math.sin((Math.max(el, 0) * Math.PI) / 180) + 0.50572 * Math.pow(el + 6.07995, -1.6364));
+    const pty = (wx && Number(wx.pty)) || 0;
+    const haze = clamp((wx && wx.sky >= 4 ? 0.25 : 0) + (pty > 0 ? 0.35 : 0));
+    const aer = 0.05 + 0.12 * haze; // 먼지·습기 (흐리거나 비 오면 많아짐)
+    const tau = [0.055 + aer, 0.095 + aer, 0.2 + aer];
+    const E = 90; // 노출: 해는 하늘보다 수만 배 밝음
+    const tone = (k) => tau.map((t) => 1 - Math.exp(-k * Math.exp(-t * airmass)));
+    // 수평선의 해도 하늘보다는 훨씬 밝은 선명한 주황·빨강 원반 (눈이 느끼는 최소 밝기)
+    const floor = (c, f) => c.map((v, i) => Math.max(v, f[i]));
+    const core = floor(tone(E), [0.98, 0.5, 0.18]); // 해 가운데
+    const limb = floor(tone(E * 0.45), [0.92, 0.33, 0.08]); // 가장자리는 조금 어둡고 붉게 (주연 감광)
+    // 구름 두께: 구름많음은 구름이 지나갈 때마다 가렸다 드러났다, 흐림은 두꺼운 구름 너머 뿌옇게
+    const drift = 0.5 + 0.5 * Math.sin(nowMs / 47000) * Math.sin(nowMs / 113000 + 1.3);
+    const cloudTau = cover < 0.2 ? 0.08 : cover < 0.7 ? 0.3 + 2.0 * drift : 2.2 + 1.2 * drift + (pty > 0 ? 1.5 : 0);
+    const direct = Math.exp(-cloudTau); // 곧게 오는 빛
+    const show = 1 - Math.exp(-4 * direct); // 원반이 보이는 정도 (얇은 구름 너머로도 꽤 보임)
+    const bright = (core[0] + core[1] + core[2]) / 3; // 0~1
+    const glare = clamp(bright * 1.25 - 0.2) * direct; // 눈부심 (낮은 붉은 해는 덜, 높을수록·맑을수록 강함)
+    const diffuse = (1 - direct) * clamp(cloudTau / 2) * clamp(bright * 1.5); // 구름 속에 퍼진 빛
+    return { core, limb, show, glare, diffuse, airmass, low: clamp(1 - e / 6) };
+  }
+
+  drawSun(ctx, sun, R, e, cover, wx, nowMs) {
+    const L = this.sunLight(e, cover, wx, nowMs);
+    const c255 = (c, k = 1) => c.map((v) => Math.round(Math.min(255, v * 255 * k)));
+    const core = c255(L.core);
+    const limb = c255(L.limb);
+    const glowCol = c255(mix(L.limb, L.core, 0.35));
+    const { x, y } = sun;
+    ctx.globalCompositeOperation = 'lighter'; // 빛은 더해짐 (하늘·구름을 밝힘)
+    // 1) 넓은 빛무리(에어로졸 산란): 해 주변 하늘이 환해짐
+    const g1 = L.glare + L.diffuse * 0.8;
+    if (g1 > 0.01) {
+      const br = R * (6 + 6 * L.glare + 4 * L.diffuse);
+      const b = ctx.createRadialGradient(x, y, R * 0.6, x, y, br);
+      b.addColorStop(0, rgb(glowCol, 0.42 * g1));
+      b.addColorStop(0.18, rgb(glowCol, 0.2 * g1));
+      b.addColorStop(0.5, rgb(glowCol, 0.06 * g1));
+      b.addColorStop(1, rgb(glowCol, 0));
+      ctx.fillStyle = b;
+      ctx.fillRect(x - br, y - br, br * 2, br * 2);
+    }
+    // 2) 가까운 후광: 원반 테두리가 빛에 번짐
+    const g2 = Math.max(L.glare, 0.35 * L.show);
+    const hr = R * (1.9 + 1.4 * L.glare);
+    const h = ctx.createRadialGradient(x, y, R * 0.8, x, y, hr);
+    h.addColorStop(0, rgb(core, 0.55 * g2));
+    h.addColorStop(0.35, rgb(glowCol, 0.22 * g2));
+    h.addColorStop(1, rgb(glowCol, 0));
+    ctx.fillStyle = h;
+    ctx.fillRect(x - hr, y - hr, hr * 2, hr * 2);
+    // 3) 원반: 가운데 흰빛 → 가장자리 색 (수평선 근처는 굴절로 살짝 납작)
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = L.show;
+    const d = ctx.createRadialGradient(x, y, 0, x, y, R);
+    d.addColorStop(0, rgb(core));
+    d.addColorStop(0.6, rgb(mix(core, limb, 0.35)));
+    d.addColorStop(1, rgb(limb));
+    ctx.fillStyle = d;
+    ctx.beginPath();
+    ctx.ellipse(x, y, R, R * (1 - 0.12 * L.low), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    // 4) 눈부신 가운데와 빛살 (맑을 때만): 눈에 퍼지는 빛처럼 가늘게, 아주 천천히 돎
+    if (L.glare > 0.08) {
+      ctx.globalCompositeOperation = 'lighter';
+      const hot = ctx.createRadialGradient(x, y, 0, x, y, R * 1.25);
+      hot.addColorStop(0, `rgba(255,255,250,${0.85 * L.glare})`);
+      hot.addColorStop(0.55, `rgba(255,252,235,${0.45 * L.glare})`);
+      hot.addColorStop(1, 'rgba(255,245,220,0)');
+      ctx.fillStyle = hot;
+      ctx.fillRect(x - R * 1.3, y - R * 1.3, R * 2.6, R * 2.6);
+      const n = 12;
+      const rot = nowMs / 90000;
+      for (let k = 0; k < n; k++) {
+        const a = rot + (k / n) * Math.PI * 2;
+        const len = R * (1.7 + (k % 3 === 0 ? 1.5 : k % 2 ? 0.4 : 0.9)) * (0.6 + 0.5 * L.glare) * (0.9 + 0.1 * Math.sin(nowMs / 2300 + k * 1.7));
+        const wdt = R * (k % 3 === 0 ? 0.08 : 0.045);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a);
+        const rg = ctx.createLinearGradient(0, 0, len, 0);
+        rg.addColorStop(0, `rgba(255,250,235,${0.16 * L.glare})`);
+        rg.addColorStop(0.4, `rgba(255,248,230,${0.06 * L.glare})`);
+        rg.addColorStop(1, 'rgba(255,245,220,0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(R * 0.4, -wdt);
+        ctx.lineTo(len, 0);
+        ctx.lineTo(R * 0.4, wdt);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   drawSunRays(ctx, sun, e, cover, horizonY, nowMs) {
     const k = clamp((e + 3) / 5) * (1 - clamp((e - 30) / 15)) * clamp((cover - 0.2) / 0.2) * (1 - clamp((cover - 0.85) / 0.1));
     if (k < 0.02 || sun.x < -this.W * 0.3 || sun.x > this.W * 1.3) return;

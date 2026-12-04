@@ -50,9 +50,6 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
       // 물수제비 (바다 쪽으로 휙)
       scene.skipStone(sl, (Math.random() - 0.5) * 0.8, 2 + Math.floor(Math.random() * 9), false);
       if (Math.random() < 0.4) setTimeout(() => scene.buddy && scene.bubbleAt(sl, pick(['몇 번 튀었어요? 😆', '오, 잘 튀었다!', '한 번 더 해 볼까요'])), 2200);
-    } else if (r < 0.5) {
-      scene.cheerAt(sl);
-      scene.bubbleAt(sl, '와! 🙌');
     } else if (r < 0.65) {
       scene.throwWood(sl); // 보이는 동작만 (모두의 장작 수에는 안 셈)
     } else if (r < 0.75) {
@@ -79,11 +76,13 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
       if (n >= 10) setTimeout(() => scene.buddy && (scene.cheerAt(scene.buddySlot), scene.bubbleAt(scene.buddySlot, `${n}번! 대단해요 👏`)), 1600);
       else if (n >= 6 && Math.random() < 0.5) setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, '오~ 잘 던지네요!'), 1600);
     },
-    cheer() {
-      if (scene.buddy && Math.random() < 0.6) setTimeout(() => scene.buddy && (scene.cheerAt(scene.buddySlot), scene.bubbleAt(scene.buddySlot, '와아! 🙌')), 400);
-    },
+    // 내가 '와!' 해도 포근이는 따라 하지 않음 (함께 보는 사람 수·함성처럼 보이면 안 됨, 대표님 지적)
+    cheer() {},
     sunMoment() {
       if (scene.buddy) setTimeout(() => scene.buddy && (scene.cheerAt(scene.buddySlot), scene.bubbleAt(scene.buddySlot, ctx().place === 'east' ? '해가 떴어요! 🌅' : '노을 정말 예뻐요 🌇')), 1200);
+    },
+    whale() {
+      if (scene.buddy && !open_) setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, pick(['고래다! 🐋', '와… 바다가 빛나요 ✨', '봤어요?! 고래예요 🐋'])), 1800);
     },
     arrive() {
       apply();

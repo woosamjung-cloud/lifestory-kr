@@ -347,6 +347,18 @@ function initBuddy(info) {
   if (state.screen === 'ride') buddy.react.arrive();
 }
 
+// ---------- 빛나는 바다의 밤 (한 달에 한 번, 그믐밤) ----------
+if (params.get('whale') === '1') {
+  scene.whale.force = true; // 시험·홍보 촬영용
+  scene.whale.forceT0 = performance.now();
+}
+scene.whale.onNight = () => {
+  if (state.screen === 'ride') toast('🐋 오늘은 바다가 빛나는 밤이에요. 어두운 동안 12분마다 고래가 찾아와요');
+};
+scene.whale.onBreach = () => {
+  if (state.screen === 'ride' && buddy) buddy.react.whale();
+};
+
 // ---------- 이불특급열차 노선도 ----------
 let homeRegion = store.get('homeRegion', null); // REGIONS 키 (기기에만 저장)
 let gmaps = null; // 구글 지도 (키가 있고 잘 불러왔을 때만)
