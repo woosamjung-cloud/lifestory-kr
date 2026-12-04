@@ -1,14 +1,15 @@
-// 빛나는 바다의 밤: 한 달에 한 번(그믐밤), 밤바다에 야광 플랑크톤이 빛나고 고래가 솟구쳐 오름
-// - 그믐(달 없는 밤)에 야광 플랑크톤이 가장 잘 보이므로, 달의 나이로 한 달에 하루를 고름 (모두 같은 밤)
-// - 그 밤 어두울 때 12분마다 고래가 찾아옴 (모든 손님 화면에서 같은 시각에, 장면 시각 기준)
+// 빛나는 바다의 밤: 한 달에 한 번(그믐밤), 밤바다에 야광 플랑크톤이 빛나고 '꿈의 고래'가 솟구쳐 오름
+// - 고래는 꿈을 상징 → 귀하게: 그믐밤 하루, 장소마다 **단 한 번**
+//   해넘이 장소는 해가 진 뒤 하늘이 충분히 어두워질 때(해 높이 -10°), 해돋이 장소는 해 뜨기 약 1시간 전(-12°)
+// - 그믐(달 없는 밤)에 야광 플랑크톤이 가장 잘 보이므로, 달의 나이로 한 달에 하루를 고름 (모두 같은 밤·같은 시각)
 // - 그림은 이 사이트의 수채화 결로 직접 그림 (영화·사진 등 다른 작품의 그림은 쓰지 않음)
+import { solarPosition, PLACES } from './sun.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const DAY = 86400000;
 const SYNODIC = 29.530588853; // 삭망월 (일)
 const NEW_MOON = Date.UTC(2000, 0, 6, 18, 14); // 기준 그믐(삭)
-export const PERIOD = 12 * 60000; // 고래가 찾아오는 간격
 export const BREACH_MS = 10000; // 한 번 솟구쳐 떨어지기까지
 
 /** 달의 나이 (0=삭, 일 단위) */
@@ -32,6 +33,27 @@ export function nextGlowNight(t) {
   let a = nightAnchor(t);
   for (let i = 0; i < 32; i++, a += DAY) if (isGlowNight(a)) return new Date(a + 9 * 3600e3).toISOString().slice(0, 10);
   return null;
+}
+
+/** 그 밤, 그 장소에 고래가 찾아오는 시각 (ms). 해넘이 장소는 저녁, 해돋이 장소는 새벽 */
+export function breachTime(t, placeKey) {
+  const p = PLACES[placeKey];
+  if (!p) return null;
+  const A = nightAnchor(t); // 그 밤 21시(한국)
+  const H = 3600e3;
+  const evening = p.kind === 'sunset';
+  const target = evening ? -10 : -12;
+  let lo = evening ? A - 6 * H : A + 6 * H; // 저녁 15시~21시 / 새벽 3시~8시
+  let hi = evening ? A : A + 11 * H;
+  const el = (x) => solarPosition(new Date(x), p.lat, p.lon).elevation;
+  const sign = evening ? -1 : 1; // 저녁은 내려가고, 새벽은 올라감
+  if (sign * (el(lo) - target) > 0 || sign * (el(hi) - target) < 0) return null;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (sign * (el(mid) - target) < 0) lo = mid;
+    else hi = mid;
+  }
+  return Math.round(hi / 1000) * 1000;
 }
 
 // 반짝이는 빛 알갱이 그림 (미리 한 번만 그려 둠)
@@ -61,6 +83,7 @@ export class Whale {
     this.announced = '';
     this.onNight = null; // (첫 밤 안내) 콜백
     this.onBreach = null; // 고래가 솟구칠 때 콜백
+    this.onAfter = null; // 고래가 다녀간 뒤 콜백
   }
 
   // env: { W, horizonY, shoreY, now(화면 ms), time(장면 Date), light, cond, shift }
@@ -74,10 +97,14 @@ export class Whale {
       this.drops.length = 0;
       return;
     }
-    const nightKey = new Date(nightAnchor(t)).toISOString().slice(0, 10);
+    const nightKey = new Date(nightAnchor(t)).toISOString().slice(0, 10) + (env.place || '');
+    if (this.breachKey !== nightKey) {
+      this.breachKey = nightKey;
+      this.breachAt = breachTime(t, env.place);
+    }
     if (this.announced !== nightKey && glow > 0.6) {
-      this.announced = nightKey;
-      if (this.onNight) this.onNight();
+      // 안내를 못 보여 준 때(타기 전 화면)는 다음에 다시 시도
+      if (!this.onNight || this.onNight(this.force ? null : this.breachAt, t) !== false) this.announced = nightKey;
     }
     const yOf = (d) => horizonY + d * d * (shoreY - horizonY) + 1;
     const shift = env.shift || 0;
@@ -98,11 +125,18 @@ export class Whale {
     }
     ctx.restore();
 
-    // 2) 고래: 장면 시각 기준 12분마다 (시험 모드는 40초마다)
-    const period = this.force ? 40000 : PERIOD;
-    const base = this.force ? now - this.forceT0 : t;
-    const k = Math.floor(base / period);
-    const u = ((base - k * period) - (this.force ? 14000 : 200000)) / BREACH_MS; // 첫 고래: 주기 시작 3분 20초 뒤 (시험 모드는 들어오고 14초 뒤)
+    // 2) 꿈의 고래: 그 밤 단 한 번 (시험 모드는 들어오고 14초 뒤, 그 뒤 40초마다)
+    let k;
+    let u;
+    if (this.force) {
+      const base = now - this.forceT0 - 14000;
+      k = Math.floor(base / 40000);
+      u = (base - k * 40000) / BREACH_MS;
+      if (base < 0) u = base / BREACH_MS;
+    } else if (this.breachAt) {
+      k = Math.floor(this.breachAt / 1000);
+      u = (t - this.breachAt) / BREACH_MS;
+    } else u = -1;
     if (u >= -0.15 && u <= 1.4) {
       // 회차마다 다른 자리·방향 (모두 같은 값)
       const h = Math.sin(k * 12.9898) * 43758.5453;
@@ -116,10 +150,15 @@ export class Whale {
       if (u >= 0 && this.lastBreach !== k) {
         this.lastBreach = k;
         if (this.onBreach) this.onBreach();
+        this.afterAt = now + BREACH_MS + 2500;
       }
       this.drawBreach(ctx, clamp(u, 0, 1), u, x0, y0, L, dir, glow, now, env);
     }
     this.drawDrops(ctx, env, glow);
+    if (this.afterAt && now > this.afterAt) {
+      this.afterAt = 0;
+      if (this.onAfter) this.onAfter();
+    }
   }
 
   // 솟구쳐 오른 고래와 빛나는 물보라

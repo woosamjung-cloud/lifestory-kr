@@ -82,7 +82,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
       if (scene.buddy) setTimeout(() => scene.buddy && (scene.cheerAt(scene.buddySlot), scene.bubbleAt(scene.buddySlot, ctx().place === 'east' ? '해가 떴어요! 🌅' : '노을 정말 예뻐요 🌇')), 1200);
     },
     whale() {
-      if (scene.buddy && !open_) setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, pick(['고래다! 🐋', '와… 바다가 빛나요 ✨', '봤어요?! 고래예요 🐋'])), 1800);
+      if (scene.buddy && !open_) setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, pick(['고래다! 🐋 꿈이 찾아왔나 봐요', '와… 꿈의 고래예요 ✨', '봤어요?! 오늘 꿈 하나 빌어요 🐋'])), 1800);
     },
     arrive() {
       apply();

@@ -352,11 +352,22 @@ if (params.get('whale') === '1') {
   scene.whale.force = true; // 시험·홍보 촬영용
   scene.whale.forceT0 = performance.now();
 }
-scene.whale.onNight = () => {
-  if (state.screen === 'ride') toast('🐋 오늘은 바다가 빛나는 밤이에요. 어두운 동안 12분마다 고래가 찾아와요');
+// 고래는 꿈을 상징: 그믐밤 하루, 장소마다 단 한 번만 찾아옴
+scene.whale.onNight = (at, t) => {
+  if (state.screen !== 'ride') return false; // 타기 전엔 아껴 뒀다가 타면 안내
+  const hm = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(11, 16);
+  let msg = '🐋 오늘은 바다가 빛나는 밤이에요';
+  if (at && at > t) msg += `. 오늘 밤 단 한 번, ${hm(at)}쯤 꿈의 고래가 찾아와요`;
+  else if (at) msg = '🐋 바다가 빛나는 밤이에요. 꿈의 고래는 오늘 이미 다녀갔어요. 다음 그믐밤에 또 만나요';
+  // 처음 타면 나오는 사용법 안내에 가려지지 않게 조금 뒤에
+  setTimeout(() => { if (state.screen === 'ride') toast(msg); }, 9000);
+  return true;
 };
 scene.whale.onBreach = () => {
   if (state.screen === 'ride' && buddy) buddy.react.whale();
+};
+scene.whale.onAfter = () => {
+  if (state.screen === 'ride') toast('✨ 고래는 꿈을 닮았대요. 꿈을 하나 빌어 보세요');
 };
 
 // ---------- 이불특급열차 노선도 ----------

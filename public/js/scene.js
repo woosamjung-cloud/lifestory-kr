@@ -967,7 +967,7 @@ export class Scene {
 
     // 바다 위 작은 이벤트 (거리·날씨·낮밤에 맞춰 가끔)
     this.safe('바다 이벤트', ctx, () => this.sea.draw(ctx, { W, horizonY, shoreY, now: nowMs, light, wx: this.weather, place: this.place, shift: this.farShift || 0, time: this.time, windDir: this.windDir() }));
-    this.safe('고래', ctx, () => this.whale.draw(ctx, { W, horizonY, shoreY, now: nowMs, time: this.time, light, cond: this.sea.cond, shift: this.farShift || 0 }));
+    this.safe('고래', ctx, () => this.whale.draw(ctx, { W, horizonY, shoreY, now: nowMs, time: this.time, light, cond: this.sea.cond, shift: this.farShift || 0, place: this.place }));
 
     // ---------- 여기부터 넓은 해변(월드): 카메라만큼 옆으로 옮겨서 그림 ----------
     ctx.save();
