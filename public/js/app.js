@@ -789,9 +789,44 @@ function waitForSeat(ms) {
   });
 }
 
+// ---------- 첫 화면 단계 (1 대합실 → 2 매표소 → 3 나의 모습 → 4 승차권) ----------
+const wz = $('wizard');
+let wzStep = 1;
+let wzQuick = false;
+const WZ_NEXT = { 1: ['wz.toBooth', '매표소로 가기 ›'], 2: ['wz.thisTrain', '이 열차로 ›'], 3: ['wz.next', '다음 ›'] };
+function goStep(n) {
+  n = Math.max(1, Math.min(4, n));
+  wz.classList.toggle('back', n < wzStep);
+  wzStep = n;
+  wz.dataset.step = String(n);
+  wz.querySelectorAll('.wz-dot').forEach((d) => {
+    const k = Number(d.dataset.go);
+    d.classList.toggle('on', k === n);
+    d.classList.toggle('done', k < n);
+    d.setAttribute('aria-current', k === n ? 'step' : 'false');
+  });
+  if (WZ_NEXT[n]) $('wz-next').textContent = tOr(WZ_NEXT[n][0], WZ_NEXT[n][1]);
+  wz.querySelector('.wz-body').scrollTop = 0;
+  if (n === 2) requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); // 숨어 있던 노선도 크기 맞춤
+  if (document.activeElement && document.activeElement.blur && wz.contains(document.activeElement)) document.activeElement.blur();
+}
+$('wz-next').addEventListener('click', () => goStep(wzStep + 1));
+$('wz-prev').addEventListener('click', () => goStep(wzStep - 1));
+wz.querySelectorAll('.wz-dot').forEach((d) => d.addEventListener('click', () => goStep(Number(d.dataset.go))));
+// 다시 온 손님: 지난번 모습 그대로 바로 타기
+$('wz-quick').hidden = !(store.get('char', null) && store.get('visits', 0) >= 1);
+$('wz-quick').addEventListener('click', () => {
+  wzQuick = true;
+  $('board-form').requestSubmit();
+});
+goStep(1);
+
 let ticketCanvas = null;
 $('board-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  // 마지막 단계 전에 키보드 '완료'를 누르면 다음 단계로만
+  if (wzStep < 4 && !wzQuick) return goStep(wzStep + 1);
+  wzQuick = false;
   const btn = $('get-ticket');
   btn.disabled = true;
   btn.textContent = '발권 중…';
@@ -1262,6 +1297,7 @@ if (['east', 'west'].includes(params.get('go'))) {
   setTimeout(() => {
     const b = document.querySelector(`.dest-ticket[data-place="${params.get('go')}"]`);
     if (b) b.click();
+    goStep(2);
   }, 300);
 }
 

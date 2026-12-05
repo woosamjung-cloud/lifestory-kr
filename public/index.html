@@ -33,27 +33,40 @@
 
   <!-- 매표소 (첫 화면) -->
   <section id="home" class="screen active" aria-labelledby="home-title">
-    <div class="sheet home-sheet">
-      <div class="home-intro">
-      <div class="lang-switch" id="lang-switch" role="group" aria-label="Language"></div>
-      <h1 id="home-title" data-i18n="home.title">이불 밖은 추우니까</h1>
-      <p class="eyebrow tagline" data-i18n="home.eyebrow">이불특급열차 출발합니데이!</p>
-      <p class="lead" data-i18n-html="home.lead">잠옷 입고 탑승하세요. 혼자 보면 추우니까,<br>정동진 해돋이와 정서진 노을을 같이 봐요.</p>
+    <!-- 첫 화면: 스크롤 없이 한 단계씩 (1 대합실 → 2 매표소 → 3 나의 모습 → 4 친구·승차권) -->
+    <div class="sheet home-sheet wizard" id="wizard" data-step="1">
+      <div class="wz-top">
+        <div class="wz-dots" id="wz-dots" role="tablist" aria-label="탑승 준비 단계">
+          <button type="button" class="wz-dot" data-go="1" aria-label="1 대합실"><i>1</i><span>대합실</span></button>
+          <button type="button" class="wz-dot" data-go="2" aria-label="2 매표소"><i>2</i><span>매표소</span></button>
+          <button type="button" class="wz-dot" data-go="3" aria-label="3 나의 모습"><i>3</i><span>나의 모습</span></button>
+          <button type="button" class="wz-dot" data-go="4" aria-label="4 승차권"><i>4</i><span>승차권</span></button>
+        </div>
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Language"></div>
+      </div>
 
-      <!-- 대기실 피켓 (오늘의 한 줄) -->
-      <figure class="today-line picket" id="today-line">
-        <span class="picket-tag" data-i18n="picket.tag">대기실 피켓</span>
-        <blockquote id="tl-text"></blockquote>
-        <figcaption id="tl-src"></figcaption>
-      </figure>
-      <p class="my-days" id="my-days" hidden></p>
+      <div class="wz-body">
+      <!-- 1 대합실 -->
+      <div class="step home-intro" data-step="1">
+        <h1 id="home-title" data-i18n="home.title">이불 밖은 추우니까</h1>
+        <p class="eyebrow tagline" data-i18n="home.eyebrow">이불특급열차 출발합니데이!</p>
+        <p class="lead" data-i18n-html="home.lead">잠옷 입고 탑승하세요. 혼자 보면 추우니까,<br>정동진 해돋이와 정서진 노을을 같이 봐요.</p>
+        <!-- 대기실 피켓 (오늘의 한 줄) -->
+        <figure class="today-line picket" id="today-line">
+          <span class="picket-tag" data-i18n="picket.tag">대기실 피켓</span>
+          <blockquote id="tl-text"></blockquote>
+          <figcaption id="tl-src"></figcaption>
+        </figure>
+        <p class="my-days" id="my-days" hidden></p>
+      </div>
 
-      <!-- 매표소: 행선지 승차권 (나라·장소가 늘면 여기에 한 장씩 추가) -->
-      <div class="booth" id="next-train">
+      <!-- 2 매표소: 행선지 승차권 (나라·장소가 늘면 여기에 한 장씩 추가) -->
+      <div class="step booth" id="next-train" data-step="2">
         <div class="booth-head">
           <span class="booth-title" data-i18n="booth.title">매표소</span>
           <span class="booth-right"><span class="booth-sub" data-i18n="booth.pick">어디로 떠날까요?</span><span class="live-badge" title="지금 이 시각의 해와 날씨, 함께 타는 사람들을 실시간으로 보여 줘요"><i aria-hidden="true"></i>LIVE</span></span>
         </div>
+        <div class="dest-list" id="dest-list" role="radiogroup" aria-label="행선지"></div>
         <!-- 이불특급열차 노선도: 내 방에서 명소로 -->
         <div class="route-card">
           <div class="route-head">
@@ -63,42 +76,51 @@
           <div class="route-map" id="route-map"></div>
           <p class="route-note" id="route-note">● 운행 중 · ○ 공사 중 · 역을 누르면 승차권을 골라요</p>
         </div>
-        <div class="dest-list" id="dest-list" role="radiogroup" aria-label="행선지"></div>
         <div class="nt-online" id="nt-online"></div>
       </div>
-      </div>
-      <div class="home-form">
 
-      <form id="board-form" autocomplete="off">
-        <label class="field-label" for="nick"><span data-i18n="form.name">별명</span> <span class="muted" data-i18n="form.nameHint">(선택, 승차권과 가까이 온 사람에게 보여요)</span></label>
-        <input id="nick" name="nick" maxlength="10" placeholder="예) 잠꾸러기" data-i18n-ph="form.namePh">
+      <form id="board-form" class="home-form" autocomplete="off">
+        <!-- 3 나의 모습 -->
+        <div class="step" data-step="3">
+          <label class="field-label" for="nick"><span data-i18n="form.name">별명</span> <span class="muted" data-i18n="form.nameHint">(선택, 승차권과 가까이 온 사람에게 보여요)</span></label>
+          <input id="nick" name="nick" maxlength="10" placeholder="예) 잠꾸러기" data-i18n-ph="form.namePh" enterkeyhint="done">
 
-        <span class="field-label" id="char-label" data-i18n="form.look">나의 모습</span>
-        <div class="char-grid" id="char-grid" role="radiogroup" aria-labelledby="char-label"></div>
+          <span class="field-label" id="char-label" data-i18n="form.look">나의 모습</span>
+          <div class="char-grid" id="char-grid" role="radiogroup" aria-labelledby="char-label"></div>
 
-        <span class="field-label" id="color-label" data-i18n="form.color">옷 색</span>
-        <div class="color-row" id="color-row" role="radiogroup" aria-labelledby="color-label"></div>
+          <span class="field-label" id="color-label" data-i18n="form.color">옷 색</span>
+          <div class="color-row" id="color-row" role="radiogroup" aria-labelledby="color-label"></div>
 
-        <span class="field-label" id="hair-label" data-i18n="form.hair">머리 색</span>
-        <div class="color-row" id="hair-row" role="radiogroup" aria-labelledby="hair-label"></div>
-
-        <span class="field-label" id="pet-label" data-i18n="form.pet">함께 온 친구</span>
-        <div class="pet-row" id="pet-row" role="radiogroup" aria-labelledby="pet-label"></div>
-        <div class="petname-wrap" id="petname-wrap" hidden>
-          <label class="field-label" for="petname"><span data-i18n="form.petName">친구 이름</span> <span class="muted" data-i18n="form.petNameHint2">(선택, 이름표를 켜면 함께 보여요)</span></label>
-          <input id="petname" maxlength="8" placeholder="예) 콩이" autocomplete="off" data-i18n-ph="form.petNamePh">
+          <span class="field-label" id="hair-label" data-i18n="form.hair">머리 색</span>
+          <div class="color-row" id="hair-row" role="radiogroup" aria-labelledby="hair-label"></div>
         </div>
-        <span class="field-label" id="trip-label">승차권 <span class="muted">(둘 다 무료)</span></span>
-        <div class="trip-row" role="radiogroup" aria-labelledby="trip-label">
-          <label class="trip-opt"><input type="radio" name="trip" id="trip-round" checked><span><b>왕복</b><small>돌아와서 후기를 남기면 🪙 소원 동전 10개</small></span></label>
-          <label class="trip-opt"><input type="radio" name="trip" id="trip-one"><span><b>편도</b><small>후기 선물 없이 가볍게</small></span></label>
-        </div>
-        <label class="check-row"><input type="checkbox" id="tag-on"> <span data-i18n="form.tagOn">머리 위에 내 이름표 보이기</span> <span class="muted" data-i18n="form.tagHint">(별명 · 친구 이름)</span></label>
 
-        <button type="submit" class="btn primary big" id="get-ticket" data-i18n="form.ticket">승차권 받기</button>
+        <!-- 4 함께 갈 친구 · 승차권 -->
+        <div class="step" data-step="4">
+          <span class="field-label" id="pet-label" data-i18n="form.pet">함께 온 친구</span>
+          <div class="pet-row" id="pet-row" role="radiogroup" aria-labelledby="pet-label"></div>
+          <div class="petname-wrap" id="petname-wrap" hidden>
+            <label class="field-label" for="petname"><span data-i18n="form.petName">친구 이름</span> <span class="muted" data-i18n="form.petNameHint2">(선택, 이름표를 켜면 함께 보여요)</span></label>
+            <input id="petname" maxlength="8" placeholder="예) 콩이" autocomplete="off" data-i18n-ph="form.petNamePh" enterkeyhint="done">
+          </div>
+          <span class="field-label" id="trip-label">승차권 <span class="muted">(둘 다 무료)</span></span>
+          <div class="trip-row" role="radiogroup" aria-labelledby="trip-label">
+            <label class="trip-opt"><input type="radio" name="trip" id="trip-round" checked><span><b>왕복</b><small>돌아와서 후기를 남기면 🪙 소원 동전 10개</small></span></label>
+            <label class="trip-opt"><input type="radio" name="trip" id="trip-one"><span><b>편도</b><small>후기 선물 없이 가볍게</small></span></label>
+          </div>
+          <label class="check-row"><input type="checkbox" id="tag-on"> <span data-i18n="form.tagOn">머리 위에 내 이름표 보이기</span> <span class="muted" data-i18n="form.tagHint">(별명 · 친구 이름)</span></label>
+          <p class="fineprint" data-i18n="form.fine">가입·설치 없음 · 적은 글은 내 기기에만 남아요</p>
+        </div>
       </form>
-      <p class="fineprint" data-i18n="form.fine">가입·설치 없음 · 적은 글은 내 기기에만 남아요</p>
       </div>
+
+      <!-- 아래 고정: 이전 · 다음 (마지막 단계에서는 승차권 받기) -->
+      <div class="wz-nav">
+        <button type="button" class="btn ghost wz-prev" id="wz-prev">‹ 이전</button>
+        <button type="button" class="btn primary big wz-next" id="wz-next">매표소로 가기 ›</button>
+        <button type="submit" form="board-form" class="btn primary big" id="get-ticket" data-i18n="form.ticket">승차권 받기</button>
+      </div>
+      <button type="button" class="wz-quick" id="wz-quick" hidden>⚡ 지난번 모습 그대로 바로 타기</button>
     </div>
   </section>
 
