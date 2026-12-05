@@ -789,8 +789,8 @@ function gan(ctx, W, H, t, S) {
     }
   });
   // 하얀 등대 (곶 끝): 몸체 고정, 꼭대기 불빛만 천천히 돌며 바다를 비춤
-  const lx = W * 0.88;
-  const lb = cy - H * 0.075;
+  const lx = W * 0.92;
+  const lb = cy - H * 0.077;
   const lh = H * 0.21;
   const sweep = Math.cos(t / 3200);
   const ly = lb - lh * 1.07;
@@ -852,9 +852,10 @@ function gan(ctx, W, H, t, S) {
   ctx.fill();
   ctx.fillRect(lx - 0.6, lb - lh - lh * 0.3, 1.2, lh * 0.06);
   // 커다란 빨간 소망 우체통 (받침, 투입구, 흰 이름판, 해 쪽 반사광)
-  const mx = W * 0.7;
-  const mb = cy - H * 0.058;
-  const mh = H * 0.12;
+  const capeTop = (x) => cy - H * (0.06 + ((x / W - 0.7) / 0.3) * 0.02); // 곶 윗면 높이 (x ≥ 0.7W)
+  const mx = W * 0.72;
+  const mb = capeTop(mx) + 1;
+  const mh = H * 0.11;
   const mw = mh * 0.6;
   ctx.fillStyle = '#2a1e2a';
   ctx.fillRect(mx - mw * 0.62, mb - 3, mw * 1.24, 4);
@@ -885,20 +886,88 @@ function gan(ctx, W, H, t, S) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('소망', mx, mb - mh * 0.41);
-  // 우체통에 편지를 넣으려는 사람 (손에 든 편지)
-  const px = mx - mw * 1.05;
-  person(ctx, px, mb - 2, H * 0.05, '#140c1c');
-  ctx.fillStyle = '#fff4e0';
-  ctx.save();
-  ctx.translate(px + H * 0.022, mb - H * 0.036);
-  ctx.rotate(-0.3);
-  ctx.fillRect(-3, -2, 6, 4);
-  ctx.restore();
-  // 새해 첫 해를 보는 두 사람 (이불 하나)
-  blanketPair(ctx, W * 0.59, cy - H * 0.032, H * 0.036, 'rgba(255,200,150,0.9)');
+  // 우체통에 편지를 넣는 사람: 곶 위에 서서 투입구로 팔을 뻗음 (털모자·목도리·코트, 해 쪽 테두리 빛)
+  letterSender(ctx, mx + mw * 1.05, capeTop(mx + mw * 1.05) + 1, H * 0.062, mb - mh * 0.665, mx + mw * 0.3, t);
   gull(ctx, W * 0.52, H * 0.22, 6, t, 1);
   gull(ctx, W * 0.6, H * 0.17, 4, t, 3);
   gull(ctx, W * 0.14, H * 0.28, 5, t, 5);
+}
+
+// 우체통에 편지를 넣는 사람 (왼쪽을 바라봄). 해가 왼쪽이라 앞면 테두리에 빛
+function letterSender(ctx, x, base, h, slotY, slotX, t) {
+  const coat = ctx.createLinearGradient(x - h * 0.2, 0, x + h * 0.2, 0);
+  coat.addColorStop(0, '#5a4a7a');
+  coat.addColorStop(1, '#2a2040');
+  // 다리
+  ctx.fillStyle = '#1e1828';
+  ctx.fillRect(x - h * 0.1, base - h * 0.3, h * 0.08, h * 0.3);
+  ctx.fillRect(x + h * 0.02, base - h * 0.3, h * 0.08, h * 0.3);
+  // 코트
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(x - h * 0.17, base - h * 0.26);
+  ctx.lineTo(x - h * 0.13, base - h * 0.72);
+  ctx.quadraticCurveTo(x, base - h * 0.8, x + h * 0.13, base - h * 0.72);
+  ctx.lineTo(x + h * 0.17, base - h * 0.26);
+  ctx.closePath();
+  ctx.fill();
+  // 뻗은 팔 (어깨 → 투입구), 살짝 들썩
+  const reach = Math.sin(t / 1500) * h * 0.03;
+  const hx = slotX + h * 0.08 + reach;
+  const hy = slotY + h * 0.02;
+  ctx.strokeStyle = '#4a3c68';
+  ctx.lineWidth = h * 0.09;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - h * 0.08, base - h * 0.66);
+  ctx.quadraticCurveTo(x - h * 0.3, base - h * 0.68, hx, hy);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  // 편지 (투입구에 반쯤 들어감)
+  ctx.fillStyle = '#fff6e4';
+  ctx.save();
+  ctx.translate(hx - h * 0.06, hy - h * 0.01);
+  ctx.rotate(-0.1);
+  ctx.fillRect(-h * 0.1, -h * 0.05, h * 0.14, h * 0.09);
+  ctx.strokeStyle = 'rgba(200,80,90,0.8)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-h * 0.1, -h * 0.05);
+  ctx.lineTo(-h * 0.03, 0);
+  ctx.lineTo(h * 0.04, -h * 0.05);
+  ctx.stroke();
+  ctx.restore();
+  // 목도리 (바람에 살랑)
+  ctx.fillStyle = '#e8a23d';
+  ctx.fillRect(x - h * 0.13, base - h * 0.76, h * 0.26, h * 0.07);
+  const sw = Math.sin(t / 700) * h * 0.04;
+  ctx.beginPath();
+  ctx.moveTo(x + h * 0.1, base - h * 0.74);
+  ctx.quadraticCurveTo(x + h * 0.24, base - h * 0.7 + sw, x + h * 0.3, base - h * 0.62 + sw);
+  ctx.lineTo(x + h * 0.26, base - h * 0.6 + sw);
+  ctx.quadraticCurveTo(x + h * 0.2, base - h * 0.66, x + h * 0.08, base - h * 0.69);
+  ctx.fill();
+  // 머리 + 털모자
+  ctx.fillStyle = '#f0c8a8';
+  ctx.beginPath();
+  ctx.arc(x - h * 0.02, base - h * 0.86, h * 0.1, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#c8323a';
+  ctx.beginPath();
+  ctx.arc(x - h * 0.02, base - h * 0.88, h * 0.105, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#fbf4e8';
+  ctx.fillRect(x - h * 0.13, base - h * 0.89, h * 0.22, h * 0.035);
+  ctx.beginPath();
+  ctx.arc(x - h * 0.02, base - h * 1.0, h * 0.04, 0, TAU);
+  ctx.fill();
+  // 해 쪽(왼쪽) 테두리 빛
+  ctx.strokeStyle = 'rgba(255,200,150,0.75)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - h * 0.17, base - h * 0.28);
+  ctx.lineTo(x - h * 0.13, base - h * 0.7);
+  ctx.stroke();
 }
 
 const SCENES = { east, west, gan };
