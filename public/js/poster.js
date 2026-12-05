@@ -111,8 +111,7 @@ export function startPoster(canvas) {
     ctx.fillStyle = '#160f2a';
     ctx.fillRect(0, rail, W, H * 0.012);
     const span = W * 0.16;
-    const scroll = reduce ? 0 : ((t / 9) % span); // 다리 기둥이 뒤로 흘러가 열차가 달리는 느낌
-    for (let x = -span * 1.5 + span - scroll; x < W + span; x += span) {
+    for (let x = -span * 0.5; x < W + span; x += span) { // 다리는 고정 (움직이지 않음)
       ctx.beginPath();
       ctx.moveTo(x, rail + H * 0.01);
       ctx.lineTo(x + span, rail + H * 0.01);
