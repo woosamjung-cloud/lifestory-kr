@@ -636,7 +636,7 @@ export default {
     'home.eyebrow': 'All aboard the Blanket Express!',
     'home.title': 'Too Cold to Leave the Blanket',
     'home.lead': 'Board in your pajamas. Watching alone is a little chilly,<br>so let’s watch the sunrise and sunset together.',
-    'picket.tag': 'Waiting room sign',
+    'picket.tag': 'Waiting room review',
     'booth.title': 'Ticket booth',
     'booth.pick': 'Where shall we go?',
     'booth.selected': 'Selected',

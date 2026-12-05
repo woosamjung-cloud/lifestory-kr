@@ -8,7 +8,7 @@ export default {
     'home.eyebrow': '이불특급열차 출발합니데이!',
     'home.title': '이불 밖은 추우니까',
     'home.lead': '잠옷 입고 탑승하세요. 혼자 보면 추우니까,<br>정동진 해돋이와 정서진 노을을 같이 봐요.',
-    'picket.tag': '대기실 피켓',
+    'picket.tag': '대기실 한줄평',
     'booth.title': '매표소',
     'booth.pick': '어디로 떠날까요?',
     'booth.selected': '선택됨',

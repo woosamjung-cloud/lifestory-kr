@@ -23,6 +23,7 @@ import { COUNTRIES, DESTINATIONS } from './countries.js';
 import { Ambience } from './ambience.js';
 import { Music } from './music.js';
 import { setupBuddy } from './buddy.js';
+import { startPoster } from './poster.js';
 import { preloadFirebase, googleLogin, sendEmailLink, isEmailLinkUrl, finishEmailLink } from './fblogin.js';
 import { isIOS, isStandalone, pushSupported, canInstall, onInstallChange, promptInstall, setAlerts, resyncAlerts } from './notify.js';
 
@@ -774,6 +775,7 @@ function show(screen) {
   if (screen !== 'home') $('a2hs').hidden = true;
   if (buddy) screen === 'ride' ? buddy.react.arrive() : buddy.react.leave();
   for (const id of ['home', 'ticket', 'ride']) $(id).classList.toggle('active', id === screen);
+  if (typeof posterOn === 'function') posterOn();
   $('queue').hidden = !(screen === 'ride' && state.queuePos);
 }
 
@@ -808,6 +810,7 @@ function goStep(n) {
   if (WZ_NEXT[n]) $('wz-next').textContent = tOr(WZ_NEXT[n][0], WZ_NEXT[n][1]);
   wz.querySelector('.wz-body').scrollTop = 0;
   if (n === 2) requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); // 숨어 있던 노선도 크기 맞춤
+  posterOn();
   if (document.activeElement && document.activeElement.blur && wz.contains(document.activeElement)) document.activeElement.blur();
 }
 $('wz-next').addEventListener('click', () => goStep(wzStep + 1));
@@ -819,6 +822,15 @@ $('wz-quick').addEventListener('click', () => {
   wzQuick = true;
   $('board-form').requestSubmit();
 });
+// 포스터는 첫 단계가 보일 때만 움직임 (배터리 절약)
+// eslint-disable-next-line no-var
+var poster = startPoster($('poster-art')); // var: show()가 먼저 불려도 안전
+function posterOn() {
+  if (!poster) return;
+  if (wzStep === 1 && state.screen === 'home' && !document.hidden) poster.play();
+  else poster.pause();
+}
+document.addEventListener('visibilitychange', () => posterOn());
 goStep(1);
 
 let ticketCanvas = null;

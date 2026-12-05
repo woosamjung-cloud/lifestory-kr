@@ -46,17 +46,21 @@
       </div>
 
       <div class="wz-body">
-      <!-- 1 대합실 -->
-      <div class="step home-intro" data-step="1">
+      <!-- 1 대합실: 영화 포스터 (이불 덮은 특급열차 + 꿈의 고래) -->
+      <div class="step home-intro poster" data-step="1">
+        <canvas class="poster-art" id="poster-art" aria-hidden="true"></canvas>
+        <p class="poster-kicker">방구석 출발 · 해돋이 도착</p>
         <h1 id="home-title" data-i18n="home.title">이불 밖은 추우니까</h1>
         <p class="eyebrow tagline" data-i18n="home.eyebrow">이불특급열차 출발합니데이!</p>
-        <p class="lead" data-i18n-html="home.lead">잠옷 입고 탑승하세요. 혼자 보면 추우니까,<br>정동진 해돋이와 정서진 노을을 같이 봐요.</p>
-        <!-- 대기실 피켓 (오늘의 한 줄) -->
-        <figure class="today-line picket" id="today-line">
-          <span class="picket-tag" data-i18n="picket.tag">대기실 피켓</span>
+        <div class="poster-space"></div>
+        <!-- 대기실 한줄평 (오늘의 한 줄) -->
+        <figure class="today-line poster-quote" id="today-line">
+          <span class="picket-tag"><b aria-hidden="true">★★★★★</b> <span data-i18n="picket.tag">대기실 피켓</span></span>
           <blockquote id="tl-text"></blockquote>
           <figcaption id="tl-src"></figcaption>
         </figure>
+        <p class="lead" data-i18n-html="home.lead">잠옷 입고 탑승하세요. 혼자 보면 추우니까,<br>정동진 해돋이와 정서진 노을을 같이 봐요.</p>
+        <p class="poster-billing"><b>출연</b> 당신 · 그리운 사람 · 포근이 <b>촬영지</b> 정동진 · 정서진<br><b>매일 해돋이·해넘이 상영</b> · 가입·설치 없음 · 무료 탑승</p>
         <p class="my-days" id="my-days" hidden></p>
       </div>
 
