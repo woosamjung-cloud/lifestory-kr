@@ -113,7 +113,8 @@ export function startPoster(canvas) {
     ctx.fillStyle = '#160f2a';
     ctx.fillRect(0, rail, W, H * 0.012);
     const span = W * 0.16;
-    for (let x = -span * 0.5; x < W + span; x += span) {
+    const scroll = reduce ? 0 : ((t / 9) % span); // 다리 기둥이 뒤로 흘러가 열차가 달리는 느낌
+    for (let x = -span * 1.5 + span - scroll; x < W + span; x += span) {
       ctx.beginPath();
       ctx.moveTo(x, rail + H * 0.01);
       ctx.lineTo(x + span, rail + H * 0.01);
@@ -131,175 +132,381 @@ export function startPoster(canvas) {
     drawTrain(t, rail);
   }
 
+  // 이불특급열차: 매끈한 유선형 특급열차가 오른쪽의 '이불 터널'(거대한 조각 이불) 속으로 쏙 들어가는 중.
+  // 뒤쪽 꼬리 칸은 유선형, 객차 지붕엔 조각 이불, 머리 쪽은 이미 이불 속. 이불 위로 z 가 떠오름.
   function drawTrain(t, rail) {
     const u = Math.min(W, H * 0.62) / 100; // 열차 단위
-    const bob = reduce ? 0 : Math.sin(t / 260) * u * 0.25;
-    const x0 = W * 0.5 - u * 46; // 열차 왼쪽 끝 (객차 2량 + 기관차)
-    const base = rail - u * 1.2;
-    // 헤드라이트 빛줄기 (오른쪽으로)
-    const hx = x0 + u * 93;
-    const hy = base - u * 11 + bob;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const beam = ctx.createLinearGradient(hx, hy, hx + W * 0.5, hy);
-    beam.addColorStop(0, 'rgba(255,236,170,0.55)');
-    beam.addColorStop(1, 'rgba(255,236,170,0)');
-    ctx.fillStyle = beam;
+    const base = rail - u * 0.6; // 바퀴가 닿는 높이
+    const bob = reduce ? 0 : Math.sin(t / 170) * u * 0.12;
+    const mouth = W * (W < 600 ? 0.6 : 0.72); // 이불 터널 입구 (좁은 화면에선 이불이 더 보이게 왼쪽으로)
+    const tH = u * 34; // 이불 높이
+    const carH = u * 11.5;
+    const top = base - u * 3 - carH + bob; // 차체 위
+    const bot = base - u * 3 + bob; // 차체 아래
+
+    // 1) 터널 안쪽: 이불 속 따뜻한 불빛
+    const inner = ctx.createRadialGradient(mouth + u * 4, base - u * 9, u, mouth + u * 4, base - u * 9, u * 26);
+    inner.addColorStop(0, 'rgba(255,214,150,0.95)');
+    inner.addColorStop(0.45, 'rgba(240,150,100,0.55)');
+    inner.addColorStop(1, 'rgba(120,60,70,0)');
+    ctx.fillStyle = inner;
     ctx.beginPath();
-    ctx.moveTo(hx, hy - u * 1.2);
-    ctx.lineTo(hx + W * 0.5, hy - u * 9);
-    ctx.lineTo(hx + W * 0.5, hy + u * 7);
-    ctx.lineTo(hx, hy + u * 1.2);
+    ctx.ellipse(mouth + u * 4, base - u * 2, u * 13, u * 19, 0, Math.PI, 0);
     ctx.fill();
-    ctx.restore();
 
-    // 바퀴
-    const wheel = (cx, rad) => {
-      ctx.fillStyle = '#1b1426';
-      ctx.beginPath();
-      ctx.arc(cx, base, rad, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = '#8a6a55';
-      ctx.lineWidth = u * 0.5;
-      const a = reduce ? 0 : t / 180;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * rad * 0.7, base + Math.sin(a) * rad * 0.7);
-      ctx.lineTo(cx - Math.cos(a) * rad * 0.7, base - Math.sin(a) * rad * 0.7);
-      ctx.stroke();
-    };
-
-    // 객차 2량: 붉은 몸통 + 크림색 띠 + 따뜻한 창문 + 지붕을 덮은 조각 이불
-    for (let c = 0; c < 2; c++) {
-      const cx = x0 + c * u * 30;
-      const top = base - u * 17 + bob;
-      ctx.fillStyle = '#9f3a36';
-      roundRect(ctx, cx, top, u * 28, u * 15, u * 2.2);
-      ctx.fill();
-      ctx.fillStyle = '#f0dcb8';
-      ctx.fillRect(cx, top + u * 10.5, u * 28, u * 1.4);
-      // 창문 (안에서 새어 나오는 불빛)
-      for (let w = 0; w < 3; w++) {
-        const wx = cx + u * (3 + w * 8.2);
-        const wy = top + u * 3.6;
-        const g = ctx.createLinearGradient(0, wy, 0, wy + u * 5);
-        g.addColorStop(0, '#ffe39a');
-        g.addColorStop(1, '#f2a65a');
+    // 2) 속도선 (특급!)
+    if (!reduce) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 9; i++) {
+        const y = top + u * (1.5 + i * 1.4);
+        const k = ((t / 500 + i * 0.37) % 1);
+        const x = W * 0.02 + (1 - k) * W * 0.25;
+        const len = u * (10 + (i % 3) * 8);
+        const g = ctx.createLinearGradient(x, 0, x + len, 0);
+        g.addColorStop(0, 'rgba(255,240,220,0)');
+        g.addColorStop(1, `rgba(255,240,220,${(0.35 * (1 - k)).toFixed(3)})`);
         ctx.fillStyle = g;
-        roundRect(ctx, wx, wy, u * 5.6, u * 5, u * 1);
+        ctx.fillRect(x, y, len, Math.max(1, u * 0.25));
+      }
+      ctx.restore();
+    }
+
+    // 3) 차량: 꼬리 칸(유선형) + 객차 + 머리 칸(입구 안쪽으로 이어짐)
+    const carL = u * 27;
+    const gap = u * 1.2;
+    const cars = [];
+    let x = mouth + u * 8; // 머리 칸 끝(이불 속)
+    for (let i = 0; i < 4; i++) {
+      x -= carL;
+      cars.push(x);
+      x -= gap;
+    }
+    cars.reverse(); // 왼쪽(꼬리)부터
+    const tailX = cars[0];
+    const bogie = (cx) => {
+      ctx.fillStyle = '#1a1426';
+      ctx.fillRect(cx - u * 4, bot - u * 0.2, u * 8, u * 1.6);
+      for (const dx of [-2.4, 2.4]) {
+        ctx.beginPath();
+        ctx.arc(cx + dx * u, base - u * 0.9, u * 1.5, 0, TAU);
         ctx.fill();
-        // 창 안에 꾸벅 조는 머리 하나
-        if ((w + c) % 2 === 0) {
-          ctx.fillStyle = 'rgba(70,40,40,0.55)';
+      }
+    };
+    cars.forEach((cx, i) => {
+      const tail = i === 0;
+      // 차체 (크림색, 아래는 남색 치마)
+      const body = new Path2D();
+      if (tail) {
+        // 유선형 꼬리: 위에서 아래로 길게 깎인 둥근 끝
+        body.moveTo(cx + carL, top);
+        body.lineTo(cx + u * 11, top);
+        body.bezierCurveTo(cx + u * 4, top, cx - u * 3, bot - u * 3.5, cx - u * 4, bot - u * 0.8);
+        body.quadraticCurveTo(cx - u * 4, bot, cx - u * 2, bot);
+        body.lineTo(cx + carL, bot);
+      } else {
+        const r = u * 2.2;
+        body.moveTo(cx + r, top);
+        body.lineTo(cx + carL - r, top);
+        body.quadraticCurveTo(cx + carL, top, cx + carL, top + r);
+        body.lineTo(cx + carL, bot);
+        body.lineTo(cx, bot);
+        body.lineTo(cx, top + r);
+        body.quadraticCurveTo(cx, top, cx + r, top);
+      }
+      body.closePath();
+      const bg = ctx.createLinearGradient(0, top, 0, bot);
+      bg.addColorStop(0, '#fbf1df');
+      bg.addColorStop(0.7, '#e9d6b8');
+      bg.addColorStop(1, '#b9a184');
+      ctx.fillStyle = bg;
+      ctx.fill(body);
+      ctx.save();
+      ctx.clip(body);
+      // 창문 띠 (이어진 남색 유리 + 따뜻한 불빛 창)
+      const wy = top + carH * 0.22;
+      const wh = carH * 0.34;
+      ctx.fillStyle = '#1d2240';
+      ctx.fillRect(cx - u * 6, wy, carL + u * 6, wh);
+      for (let k = 0; k < 6; k++) {
+        const wx = cx + u * (tail ? 9 : 2) + k * u * 3.9;
+        if (wx > cx + carL - u * 3) break;
+        const lg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+        lg.addColorStop(0, '#ffe7a8');
+        lg.addColorStop(1, '#f3a85c');
+        ctx.fillStyle = lg;
+        ctx.fillRect(wx, wy + u * 0.5, u * 3, wh - u * 1);
+        // 꾸벅 조는 승객 머리
+        if ((k + i) % 3 === 0) {
+          ctx.fillStyle = 'rgba(70,40,45,0.55)';
           ctx.beginPath();
-          ctx.arc(wx + u * 2.8, wy + u * 4.2 + Math.sin(t / 700 + w) * u * 0.25, u * 1.5, Math.PI, 0);
+          ctx.arc(wx + u * 1.5, wy + wh - u * 0.6 + Math.sin(t / 650 + k + i) * u * 0.2, u * 1.1, Math.PI, 0);
           ctx.fill();
         }
       }
-      quilt(cx - u * 1, top - u * 1.6, u * 30, u, c, t);
-      wheel(cx + u * 6, u * 2.6);
-      wheel(cx + u * 22, u * 2.6);
-      // 연결부
-      if (c === 0) {
-        ctx.fillStyle = '#2a1d2c';
-        ctx.fillRect(cx + u * 28, base - u * 6 + bob, u * 2, u * 2);
+      // 붉은 줄무늬 두 줄 (특급 색)
+      ctx.fillStyle = '#c0443c';
+      ctx.fillRect(cx - u * 6, wy + wh + u * 0.9, carL + u * 6, u * 1.3);
+      ctx.fillStyle = '#e8a23d';
+      ctx.fillRect(cx - u * 6, wy + wh + u * 2.5, carL + u * 6, u * 0.45);
+      // 아래 치마
+      ctx.fillStyle = '#2b2a4a';
+      ctx.fillRect(cx - u * 6, bot - u * 1.6, carL + u * 6, u * 1.6);
+      // 위쪽 반사광
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(cx - u * 6, top + u * 0.4, carL + u * 6, u * 0.5);
+      ctx.restore();
+      // 꼬리 칸 빨간 미등
+      if (tail) {
+        ctx.fillStyle = '#ff5a4a';
+        ctx.beginPath();
+        ctx.arc(cx - u * 2.6, bot - u * 2.4, u * 0.7, 0, TAU);
+        ctx.fill();
+      }
+      bogie(cx + (tail ? u * 8 : u * 5));
+      bogie(cx + carL - u * 5);
+      // 칸 사이 연결막
+      if (i > 0) {
+        ctx.fillStyle = '#3a3150';
+        ctx.fillRect(cx - gap, top + u * 2, gap, carH - u * 3);
+      }
+    });
+    // 팬터그래프 (머리 칸 지붕, 가끔 파란 불꽃)
+    {
+      const px = cars[3] + u * 8;
+      ctx.strokeStyle = '#2a2440';
+      ctx.lineWidth = Math.max(1, u * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(px - u * 3, top);
+      ctx.lineTo(px + u * 1, top - u * 4);
+      ctx.lineTo(px - u * 2, top - u * 7);
+      ctx.moveTo(px - u * 4.5, top - u * 7);
+      ctx.lineTo(px + u * 1.5, top - u * 7);
+      ctx.stroke();
+      if (!reduce && Math.sin(t / 97) > 0.93) {
+        ctx.fillStyle = 'rgba(170,210,255,0.9)';
+        ctx.beginPath();
+        ctx.arc(px - u * 1.5, top - u * 7.3, u * 0.8, 0, TAU);
+        ctx.fill();
       }
     }
+    // 수면 모자: 머리 칸 지붕 위 (이불 속에 들어가기 직전)
+    {
+      const hx = cars[3] + u * 16;
+      const sway = reduce ? 0 : Math.sin(t / 600) * 0.12;
+      ctx.save();
+      ctx.translate(hx, top + u * 0.3);
+      ctx.rotate(-0.5 + sway);
+      ctx.fillStyle = '#e9e1f2';
+      ctx.beginPath();
+      ctx.moveTo(-u * 2.6, 0);
+      ctx.quadraticCurveTo(-u * 1, -u * 6, u * 5, -u * 6.5);
+      ctx.lineTo(u * 2.6, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#6d7fc4';
+      for (let k = -1; k < 6; k++) ctx.fillRect(-u * 3 + k * u * 1.8, -u * 7, u * 0.8, u * 8);
+      ctx.restore();
+      ctx.fillStyle = '#f6efe2';
+      ctx.fillRect(-u * 2.9, -u * 0.6, u * 5.8, u * 1.3);
+      ctx.beginPath();
+      ctx.arc(u * 5.2, -u * 6.5, u * 1.3, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
 
-    // 기관차 (오른쪽): 둥근 보일러 + 운전실 + 굴뚝(수면 모자) + 헤드라이트
-    const lx = x0 + u * 60;
-    const lt = base - u * 20 + bob;
-    ctx.fillStyle = '#2a2140';
-    ctx.fillRect(lx, base - u * 6 + bob, u * 33, u * 3.5); // 차대
-    ctx.fillStyle = '#b8433c';
-    roundRect(ctx, lx, lt, u * 12, u * 15, u * 2); // 운전실
-    ctx.fill();
-    ctx.fillStyle = '#ffd88a';
-    roundRect(ctx, lx + u * 3, lt + u * 3, u * 6, u * 5, u * 1);
-    ctx.fill();
-    ctx.fillStyle = '#7d2b2a';
-    roundRect(ctx, lx - u * 1, lt - u * 2, u * 14, u * 2.6, u * 1.2); // 운전실 지붕
-    ctx.fill();
-    const boil = ctx.createLinearGradient(0, lt + u * 4, 0, lt + u * 15);
-    boil.addColorStop(0, '#d0574c');
-    boil.addColorStop(1, '#8e302e');
-    ctx.fillStyle = boil;
-    roundRect(ctx, lx + u * 11, lt + u * 5, u * 21, u * 10, u * 5); // 보일러
-    ctx.fill();
-    ctx.fillStyle = '#f0dcb8';
-    for (const bx of [16, 23]) ctx.fillRect(lx + u * bx, lt + u * 5, u * 0.9, u * 10);
-    // 헤드라이트
-    ctx.fillStyle = '#fff4c8';
-    ctx.beginPath();
-    ctx.arc(hx - u * 0.5, hy, u * 1.6, 0, TAU);
-    ctx.fill();
-    // 굴뚝 + 수면 모자 (줄무늬 고깔 + 방울이 흔들)
-    const chx = lx + u * 26;
-    const cht = lt - u * 1;
-    ctx.fillStyle = '#2a2140';
-    ctx.fillRect(chx - u * 1.6, cht, u * 3.2, u * 6.5);
-    const sway = reduce ? 0 : Math.sin(t / 600) * 0.12;
+    // 4) 이불 터널: 철길 위에 폭신하게 덮인 누빔 이불. 위는 하얀 깃이 접혀 있고,
+    //    아래 자락은 늘어지고, 입구는 이불 끝을 들춘 모양 (안감이 보임)
+    const tl = mouth - u * 6; // 이불 왼쪽 자락
+    const top0 = base - tH * 1.02; // 이불 꼭대기
+    const R = W + u * 10;
+    const topCurve = (path) => {
+      path.moveTo(tl - u * 3, rail + u * 2);
+      path.bezierCurveTo(tl - u * 5, base - tH * 0.65, tl + u * 3, top0, tl + u * 20, top0 - u * 0.5);
+      path.bezierCurveTo(tl + u * 36, top0 - u * 1.5, R - u * 10, top0 - u * 3.5, R, top0 - u * 3);
+    };
+    const tunnel = new Path2D();
+    topCurve(tunnel);
+    tunnel.lineTo(R, rail + u * 2);
+    // 아래 자락: 깊이가 들쭉날쭉하게 늘어진 천 (거꾸로 그려 닫음)
+    const n = 7;
+    for (let i = n; i >= 0; i--) {
+      const px = tl - u * 3 + ((R - tl + u * 3) * i) / n;
+      const fl = reduce ? 0 : Math.sin(t / 650 + i * 1.7) * u * 0.5;
+      const deep = u * (4 + ((i * 5) % 3) * 1.6) + fl;
+      tunnel.quadraticCurveTo(px + (R - tl) / n / 2, rail + deep, px, rail + u * 2);
+    }
+    tunnel.closePath();
+    // 입구: 이불 끝을 들춘 부드러운 구멍
+    const hole = new Path2D();
+    hole.moveTo(mouth - u * 2.5, rail + u * 2);
+    hole.bezierCurveTo(mouth - u * 3.5, base - u * 15, mouth + u * 2, base - u * 21, mouth + u * 7, base - u * 20.5);
+    hole.bezierCurveTo(mouth + u * 12, base - u * 20, mouth + u * 14, base - u * 13, mouth + u * 13.5, rail + u * 2);
+    hole.closePath();
+    // 이불을 덮고 자는 사람: 베개를 베고 얼굴만 빼꼼 (이불 윗자락이 목을 덮음)
+    const hx = Math.min(tl + u * 31, W - u * 9);
+    const breath = reduce ? 0 : Math.sin(t / 1300) * u * 0.35;
+    {
+      ctx.save();
+      ctx.translate(hx, top0 - u * 6);
+      ctx.rotate(-0.06);
+      ctx.fillStyle = '#fbf6ec';
+      ctx.shadowColor = 'rgba(0,0,0,0.3)';
+      ctx.shadowBlur = u * 1.5;
+      roundRect(ctx, -u * 11, -u * 4.5, u * 22, u * 8, u * 4);
+      ctx.fill();
+      ctx.restore();
+      const hy = top0 - u * 4.2 - breath;
+      const r = u * 5.6;
+      ctx.fillStyle = '#f3d3bb';
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, TAU);
+      ctx.fill();
+      // 수면 모자
+      ctx.save();
+      ctx.translate(hx, hy - r * 0.55);
+      ctx.rotate(0.35);
+      ctx.fillStyle = '#6d7fc4';
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.05, r * 0.15);
+      ctx.quadraticCurveTo(-r * 0.2, -r * 1.6, r * 1.6, -r * 1.2);
+      ctx.lineTo(r * 1.05, r * 0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fbf4e8';
+      roundRect(ctx, -r * 1.1, -r * 0.05, r * 2.2, r * 0.42, r * 0.2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(r * 1.65, -r * 1.2, r * 0.3, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      // 감은 눈, 볼터치, 작은 입
+      ctx.strokeStyle = '#5a3a3a';
+      ctx.lineWidth = Math.max(1, u * 0.45);
+      ctx.lineCap = 'round';
+      for (const ex of [-0.38, 0.38]) {
+        ctx.beginPath();
+        ctx.arc(hx + ex * r, hy + r * 0.08, r * 0.2, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(240,120,120,0.45)';
+      for (const ex of [-0.6, 0.6]) {
+        ctx.beginPath();
+        ctx.arc(hx + ex * r, hy + r * 0.38, r * 0.17, 0, TAU);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(hx, hy + r * 0.45, r * 0.1, 0, TAU);
+      ctx.fillStyle = '#b8676a';
+      ctx.fill();
+      ctx.lineCap = 'butt';
+    }
+    const face = new Path2D();
+    face.addPath(tunnel);
+    face.addPath(hole);
     ctx.save();
-    ctx.translate(chx, cht + u * 0.4);
-    ctx.rotate(-0.35 + sway);
-    ctx.fillStyle = '#e9e1f2';
-    ctx.beginPath();
-    ctx.moveTo(-u * 2.6, 0);
-    ctx.quadraticCurveTo(-u * 1, -u * 6, u * 5, -u * 6.5);
-    ctx.lineTo(u * 2.6, 0);
-    ctx.closePath();
-    ctx.fill();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = u * 3;
+    ctx.shadowOffsetX = -u * 0.8;
+    const cloth = ctx.createLinearGradient(0, top0, 0, rail + u * 5);
+    cloth.addColorStop(0, '#f6c1bc');
+    cloth.addColorStop(1, '#c97c8a');
+    ctx.fillStyle = cloth;
+    ctx.fill(face, 'evenodd');
+    ctx.restore();
     ctx.save();
+    ctx.clip(face, 'evenodd');
+    // 누빔: 마름모 칸마다 솜이 볼록
+    const qs = u * 7;
+    for (let j = 0, py = top0 - u * 6; py < rail + u * 8; j++, py += qs / 2) {
+      for (let px = tl - u * 8 + (j % 2) * qs / 2; px < R; px += qs) {
+        const g = ctx.createRadialGradient(px - u, py - u, 0, px, py, qs * 0.62);
+        g.addColorStop(0, 'rgba(255,240,236,0.5)');
+        g.addColorStop(1, 'rgba(255,240,236,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(px - qs, py - qs, qs * 2, qs * 2);
+      }
+    }
+    ctx.strokeStyle = 'rgba(130,60,80,0.45)';
+    ctx.lineWidth = Math.max(1, u * 0.35);
+    ctx.setLineDash([u * 0.9, u * 0.7]);
+    const span = R - tl + tH * 2;
+    for (let d = -tH * 2; d < span; d += qs) {
+      ctx.beginPath();
+      ctx.moveTo(tl - u * 8 + d, top0 - u * 8);
+      ctx.lineTo(tl - u * 8 + d + tH * 1.6, top0 - u * 8 + tH * 1.6);
+      ctx.moveTo(tl - u * 8 + d, top0 - u * 8);
+      ctx.lineTo(tl - u * 8 + d - tH * 1.6, top0 - u * 8 + tH * 1.6);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // 아래로 갈수록 그늘 + 자락의 주름
+    const puff = ctx.createLinearGradient(0, top0, 0, rail + u * 6);
+    puff.addColorStop(0, 'rgba(255,255,255,0.25)');
+    puff.addColorStop(0.55, 'rgba(255,255,255,0)');
+    puff.addColorStop(1, 'rgba(60,20,40,0.5)');
+    ctx.fillStyle = puff;
+    ctx.fillRect(tl - u * 8, top0 - u * 8, R, tH * 1.6);
+    ctx.strokeStyle = 'rgba(90,30,50,0.3)';
+    ctx.lineWidth = u * 0.8;
+    for (let i = 1; i < 6; i++) {
+      const fx = mouth + u * 14 + i * u * 6;
+      ctx.beginPath();
+      ctx.moveTo(fx, rail - u * 6);
+      ctx.quadraticCurveTo(fx + u * 1.5, rail, fx + u * 0.5, rail + u * 5);
+      ctx.stroke();
+    }
+    // 위쪽 접힌 깃 (하얀 홑청이 넘어와 있음)
+    const cuff = new Path2D();
+    topCurve(cuff);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(tl + u * 4, top0 - u * 12, R, u * 20); // 깃은 윗부분에만
     ctx.clip();
-    ctx.fillStyle = '#6d7fc4';
-    for (let k = -1; k < 6; k++) ctx.fillRect(-u * 3 + k * u * 1.8, -u * 7, u * 0.8, u * 8);
+    ctx.lineWidth = u * 10;
+    ctx.strokeStyle = '#fbf4e8';
+    ctx.stroke(cuff);
+    ctx.save();
+    ctx.translate(0, u * 3.3);
+    ctx.lineWidth = u * 0.7;
+    ctx.strokeStyle = '#9cc7b4';
+    ctx.stroke(cuff);
+    ctx.translate(0, u * 1.7);
+    ctx.lineWidth = u * 1.4;
+    ctx.strokeStyle = 'rgba(120,50,70,0.35)';
+    ctx.stroke(cuff);
     ctx.restore();
-    ctx.fillStyle = '#f6efe2';
-    ctx.fillRect(-u * 2.9, -u * 0.6, u * 5.8, u * 1.3);
-    ctx.beginPath();
-    ctx.arc(u * 5.2, -u * 6.5, u * 1.3, 0, TAU);
-    ctx.fill();
     ctx.restore();
-    wheel(lx + u * 6, u * 3.2);
-    wheel(lx + u * 17, u * 4);
-    wheel(lx + u * 27, u * 4);
-    // 기관차 앞 배장기
-    ctx.fillStyle = '#2a2140';
-    ctx.beginPath();
-    ctx.moveTo(lx + u * 32, base - u * 5 + bob);
-    ctx.lineTo(lx + u * 36, base + u * 0.5);
-    ctx.lineTo(lx + u * 31, base + u * 0.5);
-    ctx.fill();
-
-    // 베개 같은 연기 구름 + 'z'
-    if (!reduce && t - lastPuff > 900) {
+    // 노을빛 테두리
+    ctx.lineWidth = u * 1.2;
+    ctx.strokeStyle = 'rgba(255,200,140,0.4)';
+    ctx.stroke(tunnel);
+    ctx.restore();
+    // 들춘 이불 끝: 안감(크림색)이 말려 올라간 모습
+    ctx.lineWidth = u * 1.5;
+    ctx.strokeStyle = '#fbf0dc';
+    ctx.stroke(hole);
+    ctx.lineWidth = u * 0.6;
+    ctx.strokeStyle = 'rgba(150,80,90,0.55)';
+    ctx.stroke(hole);
+    // 5) 이불 속에서 새근새근: z 가 떠오름
+    if (!reduce && t - lastPuff > 1300) {
       lastPuff = t;
-      puffs.push({ t0: t, x: chx, y: cht - u * 4, z: puffs.length % 3 === 0 });
-      if (puffs.length > 10) puffs.shift();
+      puffs.push({ t0: t, x: hx + u * (4 + Math.random() * 3), y: top0 - u * 12 });
+      if (puffs.length > 6) puffs.shift();
     }
     for (const p of puffs) {
-      const k = (t - p.t0) / 7000;
-      if (k > 1) continue;
-      const px = p.x - k * W * 0.35;
-      const py = p.y - k * H * 0.16 - Math.sin(k * 6) * u;
-      const rad = u * (2.5 + k * 7);
-      ctx.fillStyle = `rgba(255,236,236,${(0.5 * (1 - k)).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(px, py, rad, 0, TAU);
-      ctx.arc(px + rad * 0.9, py + rad * 0.2, rad * 0.75, 0, TAU);
-      ctx.arc(px - rad * 0.8, py + rad * 0.3, rad * 0.65, 0, TAU);
-      ctx.fill();
-      if (p.z) {
-        ctx.fillStyle = `rgba(255,248,230,${(0.85 * (1 - k)).toFixed(3)})`;
-        ctx.font = `700 ${Math.round(u * (3 + k * 3))}px "Noto Sans KR", sans-serif`;
-        ctx.fillText('z', px + rad * 1.2, py - rad * 0.9);
-      }
+      const kk = (t - p.t0) / 5200;
+      if (kk > 1) continue;
+      ctx.fillStyle = `rgba(255,248,230,${(0.9 * Math.sin(kk * Math.PI)).toFixed(3)})`;
+      ctx.font = `700 ${Math.round(u * (3 + kk * 4))}px "Noto Sans KR", sans-serif`;
+      ctx.fillText('z', p.x + Math.sin(kk * 5) * u * 2 - kk * u * 6, p.y - kk * H * 0.12);
     }
-    if (reduce) {
-      ctx.fillStyle = 'rgba(255,236,236,0.4)';
-      ctx.beginPath();
-      ctx.arc(chx - u * 6, cht - u * 9, u * 5, 0, TAU);
-      ctx.fill();
-    }
+    // 열차 그림자가 다리에
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(tailX - u * 4, rail + u * 0.2, mouth - tailX, u * 0.8);
   }
 
   // 꿈의 고래: 열차 뒤 바다에서 하늘로 솟구치는 빛나는 혹등고래 (야광 플랑크톤이 몸에서 쏟아져 내림)
@@ -456,61 +663,6 @@ export function startPoster(canvas) {
       ctx.arc(x, y, sp.s * 1.3, 0, TAU);
       ctx.fill();
     }
-    ctx.restore();
-  }
-
-  // 조각 이불: 객차 지붕을 덮고 옆으로 물결 모양 자락이 늘어짐 (바람에 살랑)
-  function quilt(x, y, w, u, seed, t) {
-    const drop = u * 6.5;
-    const n = 6;
-    const flutter = (i) => (reduce ? 0 : Math.sin(t / 420 + i * 1.3 + seed) * u * 0.6);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x + u * 1.5, y);
-    ctx.quadraticCurveTo(x + w / 2, y - u * 2.2, x + w - u * 1.5, y);
-    ctx.lineTo(x + w, y + drop * 0.6);
-    for (let i = n; i >= 0; i--) {
-      const px = x + (w * i) / n;
-      const py = y + drop + flutter(i);
-      ctx.quadraticCurveTo(px + w / n / 2, py + u * 1.6, px, py);
-    }
-    ctx.lineTo(x, y + drop * 0.6);
-    ctx.closePath();
-    ctx.shadowColor = 'rgba(0,0,0,0.35)';
-    ctx.shadowBlur = u * 2;
-    ctx.shadowOffsetY = u * 0.8;
-    ctx.fillStyle = '#f2e3c6';
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.clip();
-    // 조각 천
-    const cols = ['#e99a9a', '#9cc7b4', '#f2c46d', '#93aee0', '#d7a5d8', '#f3ead8'];
-    const ps = u * 4.2;
-    let k = seed * 3;
-    for (let py = y - u * 3; py < y + drop + u * 3; py += ps) {
-      for (let px = x; px < x + w; px += ps) {
-        ctx.fillStyle = cols[k++ % cols.length];
-        ctx.fillRect(px, py, ps - u * 0.25, ps - u * 0.25);
-      }
-      k += 2;
-    }
-    // 바느질 땀 (점선)
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-    ctx.lineWidth = u * 0.35;
-    ctx.setLineDash([u * 0.8, u * 0.7]);
-    for (let px = x + ps; px < x + w; px += ps) {
-      ctx.beginPath();
-      ctx.moveTo(px - u * 0.12, y - u * 3);
-      ctx.lineTo(px - u * 0.12, y + drop + u * 3);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    // 이불 위 볼록한 그늘 (솜이 든 느낌)
-    const sh = ctx.createLinearGradient(0, y - u * 2, 0, y + drop + u * 2);
-    sh.addColorStop(0, 'rgba(255,255,255,0.25)');
-    sh.addColorStop(1, 'rgba(60,20,40,0.35)');
-    ctx.fillStyle = sh;
-    ctx.fillRect(x, y - u * 3, w, drop + u * 6);
     ctx.restore();
   }
 

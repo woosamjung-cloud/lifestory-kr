@@ -1025,3 +1025,5 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .poster-billing b { font-weight: 700; color: rgba(255, 238, 215, 0.85); margin: 0 2px 0 6px; }
 .poster-billing b:first-child { margin-left: 0; }
 @media (max-height: 700px) { .step.poster .lead { display: none; } }
+/* 포스터 부제: 고딕체 (대표님 지정) */
+.step.poster .tagline { font-family: var(--font); font-weight: 700; font-size: 17px; letter-spacing: 0.04em; }
