@@ -24,8 +24,8 @@
   --glass-line: rgba(255, 255, 255, 0.18);
   --on-glass: #fff8ee;
   --radius: 22px;
-  --font: "Gowun Batang", "AppleMyungjo", "Batang", serif;
-  --title: 'ShinYoungbok', 'KotraHandwritingFont', "Nanum Brush Script", "Gowun Batang", serif;
+  --font: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --title: 'ShinYoungbok', 'KotraHandwritingFont', "Nanum Brush Script", "Noto Sans KR", sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
@@ -405,7 +405,7 @@ textarea { resize: none; line-height: 1.5; }
 /* 키보드가 올라와 있는 동안: 가운데 버튼들은 잠깐 숨기고 그림만 */
 #ride.typing .itembar, #ride.typing .hud-side, body.kb-up #toast { visibility: hidden; }
 #scene { transition: transform 0.25s ease-out; }
-.bd-bar input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: #3b2a20; outline: none; font-family: "Gowun Batang", serif; }
+.bd-bar input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: #3b2a20; outline: none; font-family: "Noto Sans KR", sans-serif; }
 .bd-bar input::placeholder { color: #9a8573; }
 .bd-send { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #d9744b; color: #fff; font-size: 16px; cursor: pointer; }
 .bd-send:disabled { opacity: 0.5; }
@@ -604,15 +604,19 @@ input, textarea, .code-out { -webkit-user-select: text; user-select: text; }
 .coin-chip b { font-size: 17px; }
 .coin-chip.pop { animation: chippop 0.6s ease; }
 @keyframes chippop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
-.shop-view { max-height: 62dvh; overflow-y: auto; padding-top: 10px; }
+.shop-view { max-height: 62dvh; overflow-y: auto; padding: 10px 6px 12px; margin: 0 -6px; } /* 테두리·그림자가 잘리지 않게 여유 */
 .shop-modal.sub .restore-box { display: none; }
-#shop-main { display: grid; gap: 12px; }
-.shop-door { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto auto auto; column-gap: 12px; text-align: left; padding: 18px 16px; border-radius: 18px; border: 2px solid var(--line); cursor: pointer; color: #3b2a20; font: inherit; }
+/* 큰 버튼: 아래쪽 두꺼운 그림자로 '눌리는 버튼' 느낌, 오른쪽 › 표시 */
+.shop-door { position: relative; display: grid; grid-template-columns: 56px 1fr 18px; grid-template-rows: auto auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 16px 14px 16px 14px; border-radius: 20px; border: 0; cursor: pointer; color: #3b2a20; font: inherit; width: 100%; box-shadow: 0 5px 0 rgba(120, 70, 30, 0.28), 0 10px 18px rgba(60, 30, 10, 0.16); transition: transform 0.08s, box-shadow 0.08s; -webkit-tap-highlight-color: transparent; }
+.shop-door::after { content: '›'; grid-column: 3; grid-row: 1 / 4; font-size: 30px; font-weight: 700; opacity: 0.55; align-self: center; }
+.shop-door:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.shop-door:focus:not(:focus-visible) { outline: none; }
+#shop-main { display: grid; gap: 16px; }
 .shop-door.coins { background: linear-gradient(135deg, #fff4cf, #ffd98a); }
 .shop-door.items { background: linear-gradient(135deg, #ffe3d6, #f7b4a0); }
-.shop-door:active { transform: scale(0.98); }
+.shop-door:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(120, 70, 30, 0.28), 0 3px 8px rgba(60, 30, 10, 0.14); }
 .door-ico { grid-row: 1 / 4; font-size: 44px; align-self: center; text-align: center; }
-.door-name { font-family: var(--title); font-size: 30px; line-height: 1.1; }
+.door-name { font-family: var(--title); font-size: 28px; line-height: 1.15; }
 .door-sub { font-size: 13px; opacity: 0.8; }
 .door-own { font-size: 13.5px; margin-top: 4px; font-weight: 700; }
 .coin-tiers { display: grid; gap: 8px; }
@@ -817,6 +821,7 @@ html[lang="en"] #home-title { font-weight: 250; line-height: 1.35; }
 .social .kakao { background: #fee500; color: #191600; }
 .social .google { background: #fff; color: #222; border: 1px solid #ddd; }
 .social .naver { background: #03c75a; color: #fff; }
+.link-btn { display: block; margin: 10px auto 2px; background: none; border: 0; color: var(--muted); font-size: 13px; text-decoration: underline; cursor: pointer; padding: 6px; }
 .or-line { text-align: center; font-size: 12.5px; color: var(--muted); margin: 8px 0; }
 .person-menu .pm-nick { font-size: 16px; font-weight: 700; color: var(--ink); padding: 4px 6px 6px; }
 
@@ -909,7 +914,7 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .route-title { font-family: var(--title); font-size: 18px; }
 .route-home { border: 1.5px solid #c8453e; color: #c8453e; background: #fffaf2; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 .route-map { width: 100%; }
-.rm-svg { display: block; width: 100%; height: auto; max-height: 380px; margin: 0 auto; font-family: "Gowun Batang", serif; }
+.rm-svg { display: block; width: 100%; height: auto; max-height: 380px; margin: 0 auto; font-family: "Noto Sans KR", sans-serif; }
 .rm-line { fill: none; stroke-linecap: round; }
 .rm-line.on { stroke-width: 5; }
 .rm-line.plan { stroke-width: 2.5; stroke-dasharray: 6 6; opacity: 0.5; }
@@ -932,4 +937,5 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 
 /* 구글 지도 노선도 */
 .route-map.gm { height: 360px; border-radius: 12px; overflow: hidden; }
-.route-map.gm .gm-style { font-family: "Gowun Batang", serif; }
+.route-map.gm .gm-style { font-family: "Noto Sans KR", sans-serif; }
+#shop-title:focus { outline: none; }

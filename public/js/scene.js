@@ -1166,7 +1166,7 @@ export class Scene {
         // 내 친구 이름 (이름표를 끈 경우 내 화면에만, 켜면 이름표 한 줄에 함께)
         if (p.me && p.petName && !p.tag) {
           const sz = (BREEDS[p.pet] || BREEDS[1]).size;
-          ctx.font = `700 ${Math.max(10, sl.s * 0.15)}px "Gowun Batang", serif`;
+          ctx.font = `700 ${Math.max(10, sl.s * 0.15)}px "Noto Sans KR", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           const lx = sl.x + sl.s * 0.62;
@@ -1217,10 +1217,10 @@ export class Scene {
       const main = this.self.name ? `나 · ${this.self.name}` : '나';
       const big = Math.max(12, sl.s * 0.22);
       const small = big - 2;
-      ctx.font = `700 ${big}px "Gowun Batang", serif`;
+      ctx.font = `700 ${big}px "Noto Sans KR", sans-serif`;
       const w1 = ctx.measureText(main).width;
       const sep = pet ? ' · ' : '';
-      ctx.font = `700 ${small}px "Gowun Batang", serif`;
+      ctx.font = `700 ${small}px "Noto Sans KR", sans-serif`;
       const w2 = pet ? ctx.measureText(sep + pet).width : 0;
       const tw = w1 + w2 + 16;
       const ly = sl.y - sl.s * 1.85;
@@ -1231,10 +1231,10 @@ export class Scene {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       const x0 = sl.x - (w1 + w2) / 2;
-      ctx.font = `700 ${big}px "Gowun Batang", serif`;
+      ctx.font = `700 ${big}px "Noto Sans KR", sans-serif`;
       ctx.fillText(main, x0, ly - 1);
       if (pet) {
-        ctx.font = `700 ${small}px "Gowun Batang", serif`;
+        ctx.font = `700 ${small}px "Noto Sans KR", sans-serif`;
         ctx.fillStyle = '#6b4a36';
         ctx.fillText(sep + pet, x0 + w1, ly - 1);
       }
@@ -1344,9 +1344,9 @@ export class Scene {
   // 이름표 한 줄: 별명 · 친구 이름(2px 작게). 어두운 반투명 바탕에 밝은 글씨 (불멍을 가리지 않게 은은하게)
   measureTag(ctx, s, nick, pet) {
     const big = Math.max(9, Math.min(13, s * 0.17));
-    ctx.font = `600 ${big}px "Gowun Batang", serif`;
+    ctx.font = `600 ${big}px "Noto Sans KR", sans-serif`;
     const w1 = nick ? ctx.measureText(nick).width : 0;
-    ctx.font = `600 ${big - 2}px "Gowun Batang", serif`;
+    ctx.font = `600 ${big - 2}px "Noto Sans KR", sans-serif`;
     const w2 = pet ? ctx.measureText((nick ? ' · ' : '') + pet).width : 0;
     return { w: w1 + w2 + 10, h: big + 6 };
   }
@@ -1355,9 +1355,9 @@ export class Scene {
     const big = Math.max(9, Math.min(13, s * 0.17));
     const small = big - 2;
     const sep = nick && pet ? ' · ' : '';
-    ctx.font = `600 ${big}px "Gowun Batang", serif`;
+    ctx.font = `600 ${big}px "Noto Sans KR", sans-serif`;
     const w1 = nick ? ctx.measureText(nick).width : 0;
-    ctx.font = `600 ${small}px "Gowun Batang", serif`;
+    ctx.font = `600 ${small}px "Noto Sans KR", sans-serif`;
     const w2 = pet ? ctx.measureText(sep + pet).width : 0;
     const tw = w1 + w2 + 10;
     const h = big + 6;
@@ -1368,12 +1368,12 @@ export class Scene {
     ctx.textBaseline = 'middle';
     const x0 = x - (w1 + w2) / 2;
     if (nick) {
-      ctx.font = `600 ${big}px "Gowun Batang", serif`;
+      ctx.font = `600 ${big}px "Noto Sans KR", sans-serif`;
       ctx.fillStyle = 'rgba(255,250,240,0.88)';
       ctx.fillText(nick, x0, y + 0.5);
     }
     if (pet) {
-      ctx.font = `600 ${small}px "Gowun Batang", serif`;
+      ctx.font = `600 ${small}px "Noto Sans KR", sans-serif`;
       ctx.fillStyle = 'rgba(255,232,200,0.8)';
       ctx.fillText(sep + pet, x0 + w1, y + 0.5);
     }
@@ -1623,7 +1623,7 @@ export class Scene {
       ctx.fill();
     }
     if (fs.add > 0) {
-      ctx.font = `700 ${Math.max(10, f.s * 0.17)}px "Gowun Batang", serif`;
+      ctx.font = `700 ${Math.max(10, f.s * 0.17)}px "Noto Sans KR", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = 'rgba(255,236,200,0.95)';
@@ -1663,7 +1663,7 @@ export class Scene {
     const a = (0.45 + 0.35 * Math.sin(t / 900)) * clamp((WARN - left) / 20);
     const txt = '🪵 장작';
     ctx.save();
-    ctx.font = `700 ${Math.max(11, f.s * 0.2)}px "Gowun Batang", serif`;
+    ctx.font = `700 ${Math.max(11, f.s * 0.2)}px "Noto Sans KR", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const w = ctx.measureText(txt).width + 14;
@@ -2034,7 +2034,7 @@ export class Scene {
 
   wishLabel(ctx, text, x, y, a, self) {
     ctx.save();
-    ctx.font = `${self ? 700 : 400} ${Math.max(13, this.H * 0.017)}px "Gowun Batang", serif`;
+    ctx.font = `${self ? 700 : 400} ${Math.max(13, this.H * 0.017)}px "Noto Sans KR", sans-serif`;
     ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(255,190,110,0.95)';
     ctx.shadowBlur = 10;
@@ -2090,7 +2090,7 @@ export class Scene {
       const tp = Math.min(1, e / 7);
       const a = e < 0.6 ? e / 0.6 : tp > 0.75 ? (1 - tp) / 0.25 : 1;
       const y = w.ty - this.H * 0.08 - tp * this.horizonY * 0.55;
-      ctx.font = `${w.self ? 700 : 400} ${Math.max(14, this.H * 0.02)}px "Gowun Batang", serif`;
+      ctx.font = `${w.self ? 700 : 400} ${Math.max(14, this.H * 0.02)}px "Noto Sans KR", sans-serif`;
       ctx.textAlign = 'center';
       ctx.shadowColor = 'rgba(255,200,120,0.9)';
       ctx.shadowBlur = 12;
@@ -2457,7 +2457,7 @@ export class Scene {
       const sl = b.slot;
       const big = this.chatMode && (sl === this.buddySlot || sl === this.mySlot);
       const fs = big ? clamp(sl.s * 0.24, 15, 18) : Math.max(12, sl.s * 0.17);
-      const font = `${big ? 600 : 400} ${fs}px "Gowun Batang", serif`;
+      const font = `${big ? 600 : 400} ${fs}px "Noto Sans KR", sans-serif`;
       ctx.font = font;
       const pad = big ? 13 : 9;
       const maxW = big ? Math.min(this.W * 0.86, 380) : Math.min(this.W * 0.72, 320);
@@ -2860,7 +2860,7 @@ export class Scene {
       if (th.self && age > total * 0.6 && age < total + 2.2) {
         const last = th.pts[th.pts.length - 1];
         const a = Math.min(1, (age - total * 0.6) / 0.4) * Math.min(1, (total + 2.2 - age) / 0.6);
-        ctx.font = `700 ${Math.max(15, this.H * 0.022)}px "Gowun Batang", serif`;
+        ctx.font = `700 ${Math.max(15, this.H * 0.022)}px "Noto Sans KR", sans-serif`;
         ctx.textAlign = 'center';
         ctx.shadowColor = 'rgba(0,0,0,0.5)';
         ctx.shadowBlur = 8;
@@ -3630,7 +3630,7 @@ export class Scene {
       if (fx.kind === 'cheer') {
         if (age > 1.4) return false;
         const a = 1 - age / 1.4;
-        ctx.font = `${Math.max(16, fx.slot.s * (fx.self ? 0.55 : 0.4))}px "Playwrite US Trad", "ShinYoungbok", "KotraHandwritingFont", "Nanum Brush Script", "Gowun Batang", serif`;
+        ctx.font = `${Math.max(16, fx.slot.s * (fx.self ? 0.55 : 0.4))}px "Playwrite US Trad", "ShinYoungbok", "KotraHandwritingFont", "Nanum Brush Script", "Noto Sans KR", sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = `rgba(255,255,255,${a})`;
         ctx.strokeStyle = `rgba(120,50,20,${a * 0.6})`;

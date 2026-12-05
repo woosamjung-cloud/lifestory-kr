@@ -129,7 +129,7 @@ export class NightSky {
       }
       // 별자리 이름
       ctx.fillStyle = `rgba(215,225,255,${0.6 * vis})`;
-      ctx.font = '11px "Gowun Batang", serif';
+      ctx.font = '11px "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center';
       for (const [name, ra, dec] of Object.values(NAMES)) {
         const h = equToHor(ra, dec, place.lat, lst);

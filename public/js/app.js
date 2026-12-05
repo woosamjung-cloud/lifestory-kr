@@ -23,6 +23,7 @@ import { COUNTRIES, DESTINATIONS } from './countries.js';
 import { Ambience } from './ambience.js';
 import { Music } from './music.js';
 import { setupBuddy } from './buddy.js';
+import { preloadFirebase, googleLogin, sendEmailLink, isEmailLinkUrl, finishEmailLink } from './fblogin.js';
 import { isIOS, isStandalone, pushSupported, canInstall, onInstallChange, promptInstall, setAlerts, resyncAlerts } from './notify.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1351,6 +1352,7 @@ async function loadShop() {
     $('act-wish').hidden = shopInfo.mode === 'off';
     setWallet(shopInfo.wallet);
     renderWishes();
+    if (shopInfo.firebase && isEmailLinkUrl()) finishFirebaseEmail();
   } catch {
     // 서버 없음 (정적 호스팅): 상점 숨김
     $('open-shop').hidden = true;
@@ -1507,16 +1509,74 @@ function openLogin(next) {
     a.href = `auth/${p}/start?visitor=${encodeURIComponent(net.visitor)}`;
     box.append(a);
   }
+  // 파이어베이스 로그인이 켜져 있으면 구글 버튼 (팝업이 바로 열리도록 미리 불러 둠)
+  const fb = shopInfo && shopInfo.firebase;
+  if (fb && !((shopInfo.auth || []).includes('google'))) {
+    preloadFirebase(fb).catch(() => {});
+    const b = document.createElement('a');
+    b.className = 'google';
+    b.href = '#';
+    b.textContent = SOCIAL.google[1];
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      googleLogin(fb)
+        .then(firebaseLogin)
+        .then(loginDone)
+        .catch((err) => {
+          if (err && /popup-closed|cancelled-popup/.test(err.code || '')) return;
+          $('login-msg').hidden = false;
+          $('login-msg').textContent = '구글 로그인을 하지 못했어요. 다시 시도해 주세요';
+        });
+    });
+    // 순서: 카카오(국내 1순위) → 구글 → 네이버
+    const kakao = box.querySelector('.kakao');
+    if (kakao) kakao.after(b);
+    else box.prepend(b);
+  }
   $('or-line').hidden = !box.children.length;
   $('login-msg').hidden = true;
   $('login-dev').hidden = true;
   $('login-send').disabled = false;
   if ($('shopdlg').open) $('shopdlg').close();
+  // 간편 로그인 버튼이 있으면 그게 먼저, 이메일은 '이메일로 받기'를 눌러야 보임 (키보드가 먼저 올라오지 않게)
+  $('email-toggle').textContent = box.querySelector('.google') ? '✉️ 구글 계정이 없으면 이메일로 받기' : '✉️ 이메일로 받기';
+  showEmail(!box.children.length);
   $('logindlg').showModal();
-  setTimeout(() => $('login-email').focus(), 50);
+  if (!box.children.length) setTimeout(() => $('login-email').focus(), 50);
 }
-async function finishLogin(token) {
-  const r = await postJson('api/shop/verify', { token, visitor: net.visitor });
+function showEmail(on) {
+  $('login-email').hidden = !on;
+  $('login-send').hidden = !on;
+  $('email-toggle').hidden = on;
+  if (on) $('or-line').hidden = !$('social-login').children.length;
+  else $('or-line').hidden = true;
+}
+$('email-toggle').addEventListener('click', () => {
+  showEmail(true);
+  $('login-email').focus();
+});
+// 파이어베이스 로그인 결과(ID 토큰)를 서버에서 확인받음
+async function firebaseLogin(idToken) {
+  return finishLogin(null, await postJson('api/shop/firebase', { idToken, visitor: net.visitor }));
+}
+function loginDone() {
+  if ($('logindlg').open) $('logindlg').close();
+  const next = afterLogin;
+  afterLogin = null;
+  if (next) next();
+  else if (shopInfo && shopInfo.mode !== 'off') setTimeout(() => openShop('이제 결제할 수 있어요'), 600);
+}
+async function finishFirebaseEmail() {
+  history.replaceState(null, '', location.pathname);
+  try {
+    const idToken = await finishEmailLink(shopInfo.firebase, () => prompt('로그인 링크를 받은 이메일 주소를 적어 주세요'));
+    if (idToken) await firebaseLogin(idToken).then(loginDone);
+  } catch {
+    toast('로그인 링크가 만료됐거나 이미 쓰였어요. 다시 시도해 주세요');
+  }
+}
+async function finishLogin(token, res) {
+  const r = res || (await postJson('api/shop/verify', { token, visitor: net.visitor }));
   if (!r.ok) throw new Error(r.body.error || '로그인 실패');
   if (r.body.visitor !== net.visitor) net.adoptVisitor(r.body.visitor);
   setWallet(r.body.wallet);
@@ -1538,6 +1598,19 @@ $('login-form').addEventListener('submit', async (e) => {
   const email = $('login-email').value.trim();
   const msg = $('login-msg');
   $('login-send').disabled = true;
+  if (shopInfo && shopInfo.firebase) {
+    // 파이어베이스가 메일을 보냄 (Resend 키 없이도 됨)
+    msg.hidden = false;
+    try {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('bad');
+      await sendEmailLink(shopInfo.firebase, email);
+      msg.textContent = '📮 메일을 보냈어요. 메일함에서 링크를 눌러 주세요. (스팸함도 확인해 주세요)';
+    } catch (err) {
+      msg.textContent = err && err.message === 'bad' ? '이메일 주소를 확인해 주세요' : '메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요';
+      $('login-send').disabled = false;
+    }
+    return;
+  }
   const r = await postJson('api/shop/login', { email, visitor: net.visitor }).catch(() => ({ ok: false, body: {} }));
   msg.hidden = false;
   if (!r.ok) {

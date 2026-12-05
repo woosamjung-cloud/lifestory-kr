@@ -23,7 +23,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Brush+Script&family=Playwrite+US+Trad:wght@200..400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..700&family=Nanum+Brush+Script&family=Playwrite+US+Trad:wght@200..400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="config.js"></script>
 </head>
@@ -280,7 +280,7 @@
   <dialog id="shopdlg" class="modal shop-modal">
     <div class="shop-head">
       <button class="shop-back" id="shop-back" hidden aria-label="상점 처음으로">‹</button>
-      <h3 id="shop-title">상점</h3>
+      <h3 id="shop-title" tabindex="-1" autofocus>상점</h3>
       <div class="coin-chip">🪙 <b id="shop-coins">0</b></div>
     </div>
     <p class="run-banner">🌅 <b>소원 동전과 아이템 구매</b>로 운영돼요.<br>함께 지켜 주셔서 고마워요.</p>
@@ -352,8 +352,9 @@
   <dialog id="logindlg" class="modal">
     <form method="dialog" id="login-form">
       <h3>간편 로그인</h3>
-      <p class="muted small">결제하려면 이메일로 간편 로그인해 주세요. 비밀번호는 없어요.<br>산 동전과 아이템을 어느 기기에서든 그대로 쓸 수 있어요.</p>
+      <p class="muted small">결제하려면 간편 로그인해 주세요. 비밀번호는 없어요.<br>산 동전과 아이템을 어느 기기에서든 그대로 쓸 수 있어요.</p>
       <div class="social" id="social-login"></div>
+      <button type="button" class="link-btn" id="email-toggle" hidden>✉️ 구글 계정이 없으면 이메일로 받기</button>
       <p class="or-line" id="or-line" hidden>또는 이메일로</p>
       <input id="login-email" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="이메일 주소">
       <p class="login-msg" id="login-msg" hidden></p>

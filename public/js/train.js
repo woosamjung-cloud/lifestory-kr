@@ -535,7 +535,7 @@ export class TrainIntro {
     // ---------- 가운데 객차: 특별열차 표지판 ----------
     if (signCar) {
       const fs = Math.max(11, Hc * 0.19);
-      ctx.font = `700 ${fs}px "Nanum Brush Script", "Gowun Batang", serif`;
+      ctx.font = `700 ${fs}px "Nanum Brush Script", "Noto Sans KR", sans-serif`;
       const tw = ctx.measureText(this.sign).width + 16;
       ctx.fillStyle = '#fffaf0';
       ctx.strokeStyle = '#e8b48a';

@@ -8,16 +8,16 @@ import { localizeCtx } from './i18n.js';
 
 const W = 1080;
 const H = 1350;
-const FONT = '"Gowun Batang", "AppleMyungjo", "Batang", serif';
+const FONT = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 // 영어 글자는 Playwrite US Trad, 한글은 신영복체 (글꼴에 없는 글자는 다음 글꼴로 이어짐)
-const TITLE = '"Playwrite US Trad", "ShinYoungbok", "KotraHandwritingFont", "Nanum Brush Script", "Gowun Batang", serif';
+const TITLE = '"Playwrite US Trad", "ShinYoungbok", "KotraHandwritingFont", "Nanum Brush Script", "Noto Sans KR", sans-serif';
 
 // 구글 웹 글꼴은 글자 묶음별로 나눠 내려받기 때문에, 캔버스에 쓸 글자를 미리 불러옵니다.
 async function loadGlyphs(text) {
   if (!document.fonts || !document.fonts.load) return;
   text += 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz’·/';
   try {
-    await Promise.all([document.fonts.load('300 40px "Playwrite US Trad"', text), document.fonts.load('40px "ShinYoungbok"', text), document.fonts.load('40px "KotraHandwritingFont"', text), document.fonts.load(`40px "Nanum Brush Script"`, text), document.fonts.load(`40px "Gowun Batang"`, text), document.fonts.load(`700 40px "Gowun Batang"`, text)]);
+    await Promise.all([document.fonts.load('300 40px "Playwrite US Trad"', text), document.fonts.load('40px "ShinYoungbok"', text), document.fonts.load('40px "KotraHandwritingFont"', text), document.fonts.load(`40px "Nanum Brush Script"`, text), document.fonts.load(`40px "Noto Sans KR"`, text), document.fonts.load(`700 40px "Noto Sans KR"`, text)]);
   } catch {
     /* 글꼴을 못 불러와도 기본 글꼴로 그립니다 */
   }

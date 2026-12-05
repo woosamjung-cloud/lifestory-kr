@@ -5,12 +5,13 @@
 //   test : 테스트 결제 (실제 돈이 나가지 않음, 기본값)
 //   live : 토스페이먼츠 실제 결제 (TOSS_CLIENT_KEY, TOSS_SECRET_KEY 필요)
 //
-// 주의: 실제 판매(live) 전에는 반드시 DATA_DIR을 영구 저장소(Render Disk 등)로 지정하세요.
-//       무료 서버는 재시작하면 파일이 사라져 구매 기록이 없어집니다.
+// 주의: 실제 판매(live) 전에는 파이어베이스(FIREBASE_SERVICE_ACCOUNT)를 꼭 연결하세요 (cloud.js).
+//       무료 서버는 재시작하면 파일이 사라지는데, 연결해 두면 Firestore에서 되살립니다.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { cloudSoon } from './cloud.js';
 
 const DAY = 86400000;
 
@@ -143,6 +144,7 @@ export function saveShop(force = false) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file + '.tmp', JSON.stringify(db));
     fs.renameSync(file + '.tmp', file);
+    if (force) cloudSoon(); // 결제·로그인 같은 중요한 변화는 몇 초 안에 Firestore로
   } catch (err) {
     console.error('상점 저장 실패:', err.message);
   }

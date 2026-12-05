@@ -14,12 +14,15 @@ import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
 import * as push from './push.js';
+import { cloudRestore, cloudSync, webConfig, verifyFirebaseToken } from './cloud.js';
 import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME, buddyMore, buddyLeft, initBuddy, saveBuddy, FREE_TOKENS, COIN_TOKENS } from './buddy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'counts.json');
+// 파이어베이스 키가 있으면 켜질 때 Firestore에 있던 자료를 data 폴더로 먼저 되살림 (없으면 그냥 지나감)
+await cloudRestore(DATA_DIR);
 
 const PORT = Number(process.env.PORT || 3000);
 // 배포 버전 (Render는 커밋 번호를 알려줌). 바뀌면 접속자 화면이 새 버전으로 다시 열림
@@ -890,7 +893,7 @@ async function handleShop(req, res, url) {
   const route = url.pathname.slice('/api/shop'.length) || '/';
   if (req.method === 'GET' && route === '/') {
     const visitor = url.searchParams.get('visitor');
-    return json(res, 200, { ...shop.shopPublicInfo(), wallet: shop.wallet(visitor) });
+    return json(res, 200, { ...shop.shopPublicInfo(), firebase: webConfig(), wallet: shop.wallet(visitor) });
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
   const ip = clientIp(req);
@@ -910,6 +913,11 @@ async function handleShop(req, res, url) {
   else if (route === '/paypal/create') r = await shop.paypalCreate(body.orderId);
   else if (route === '/login') r = await shop.loginStart(body.email, body.visitor, publicOrigin(req));
   else if (route === '/verify') r = shop.loginVerify(body.token, body.visitor);
+  else if (route === '/firebase') {
+    // 파이어베이스 로그인(구글·이메일 링크): ID 토큰을 확인한 뒤 기존 계정 잇기와 같은 길로
+    const who = webConfig() ? await verifyFirebaseToken(body.idToken).catch(() => null) : null;
+    r = who ? shop.loginVerify(shop.socialToken({ ...who, visitor: body.visitor }), body.visitor) : { error: '로그인을 확인하지 못했어요. 다시 시도해 주세요' };
+  }
   else if (route === '/confirm') r = await shop.confirmOrder(body);
   else if (route === '/code') r = shop.recoveryCode(body.visitor);
   else if (route === '/restore') r = shop.restore(body.code);
@@ -921,14 +929,14 @@ async function handleShop(req, res, url) {
 // 보안 헤더: 다른 사이트에 끼워 넣기·내용 추측·주소 새기 막기, 불러올 수 있는 곳을 정해 둠
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://js.tosspayments.com https://www.paypal.com https://*.paypal.com https://maps.googleapis.com https://maps.gstatic.com",
+  "script-src 'self' https://www.gstatic.com https://apis.google.com https://js.tosspayments.com https://www.paypal.com https://*.paypal.com https://maps.googleapis.com https://maps.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
   "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob:",
-  "connect-src 'self' ws: wss: https://*.paypal.com https://*.tosspayments.com https://maps.googleapis.com https://*.googleapis.com https://maps.gstatic.com",
+  "connect-src 'self' ws: wss: https://*.paypal.com https://*.tosspayments.com https://maps.googleapis.com https://*.googleapis.com https://maps.gstatic.com https://www.gstatic.com",
   "worker-src 'self' blob:",
-  "frame-src https://*.paypal.com https://*.tosspayments.com",
+  "frame-src https://*.paypal.com https://*.tosspayments.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -1290,7 +1298,8 @@ function shutdown() {
   push.savePush();
   saveBuddy();
   shop.saveShop(true);
-  process.exit(0);
+  // 파이어베이스에 마지막으로 올린 뒤 끔 (최대 8초)
+  Promise.race([cloudSync(), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0));
 }
 process.on('unhandledRejection', (err) => console.error('처리되지 않은 오류:', err && err.message));
 process.on('uncaughtException', (err) => {
