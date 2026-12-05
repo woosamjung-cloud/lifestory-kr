@@ -988,3 +988,20 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
   .step.home-intro h1 { font-size: 44px; }
   .step.home-intro .today-line.picket { margin-bottom: 22px; }
 }
+
+/* ---------- 고른 것이 한눈에 (2026-12-05) ---------- */
+/* 색 동그라미: 고르면 크게 + 굵은 강조 고리 + 가운데 ✓, 안 고른 것은 살짝 흐리게 */
+.color-row { gap: 10px; padding: 4px 2px; }
+.swatch { position: relative; transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s; }
+.color-row:has(.swatch[aria-checked="true"]) .swatch:not([aria-checked="true"]) { opacity: 0.55; }
+.swatch[aria-checked="true"] { border-color: transparent; transform: scale(1.15); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5), 0 0 0 3px var(--paper), 0 0 0 6px var(--accent), 0 4px 10px rgba(0, 0, 0, 0.3); opacity: 1; }
+.swatch[aria-checked="true"]::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 900; color: #fff; text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 0 1px #000; }
+/* 모습·친구: 강조 테두리 + 오른쪽 위 ✓ 배지, 안 고른 것은 살짝 흐리게 */
+.char-opt, .pet-opt { position: relative; transition: transform 0.15s, border-color 0.15s, opacity 0.15s; }
+.char-grid:has([aria-checked="true"]) .char-opt:not([aria-checked="true"]), .pet-row:has([aria-checked="true"]) .pet-opt:not([aria-checked="true"]) { opacity: 0.6; }
+.char-opt[aria-checked="true"], .pet-opt[aria-checked="true"] { border: 3px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent), 0 6px 14px rgba(0, 0, 0, 0.25); font-weight: 700; opacity: 1; }
+.char-opt[aria-checked="true"]::after, .pet-opt[aria-checked="true"]::after { content: '✓'; position: absolute; top: -8px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); }
+.char-grid, .pet-row { padding-top: 8px; }
+/* 왕복·편도도 같은 방식 */
+.trip-opt:has(input:checked) { border: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.trip-row:has(input:checked) .trip-opt:not(:has(input:checked)) { opacity: 0.65; }

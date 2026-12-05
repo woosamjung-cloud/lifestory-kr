@@ -39,3 +39,10 @@ test('날씨를 아직 못 받아도(null) 오류 없이 보통 날씨로 계산
   assert.equal(c.rain, false);
   assert.ok(Number.isFinite(c.hour));
 });
+
+test('배 속도는 원근법: 멀수록 화면에서 느림, 큰 유람선은 수평선에서 몇 분에 걸쳐 지나감', async () => {
+  const { shipCrossMs } = await import('../public/js/sealife.js');
+  assert.ok(shipCrossMs(0.1, 9) > shipCrossMs(0.5, 9));
+  assert.ok(shipCrossMs(0.1, 9) >= 4 * 60000, '유람선은 4분 이상');
+  assert.ok(shipCrossMs(0.62, 11) < 30000, '가까운 수상스키는 빨리');
+});

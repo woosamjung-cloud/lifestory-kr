@@ -3139,11 +3139,18 @@ export class Scene {
       if (!hidden && !quiet && this.planes.length < 2) {
         const low = this.place === 'west' && Math.random() < 0.4 && !(wx && wx.wind >= 15); // 착륙하러 낮게
         const dir = Math.random() < 0.5 ? 1 : -1;
+        const py = low ? 0.55 + Math.random() * 0.1 : 0.12 + Math.random() * 0.28;
+        // 물리(원근법): 화면을 건너는 시간 = 시야각 ÷ (속도 ÷ 거리).
+        // 높은 비행기: 고도 10~11km·약 250m/s, 하늘 위쪽일수록(올려다볼수록) 가까움 → 대략 1~3분
+        // 착륙하는 비행기: 고도 약 1km·약 75m/s, 비스듬히 2~3km 거리 → 약 40초
+        const elev = (low ? 8 : 55 - ((py - 0.12) / 0.28) * 40) * (Math.PI / 180);
+        const dist = low ? 2500 : (10000 + Math.random() * 1000) / Math.sin(elev);
+        const vel = low ? 75 : 230 + Math.random() * 40;
         this.planes.push({
           t0: nowMs,
-          dur: (low ? 38 : 60 + Math.random() * 30) * 1000,
+          dur: Math.min(240, Math.max(30, (1.3 * 1.05 * dist) / vel)) * 1000,
           dir,
-          y: low ? 0.55 + Math.random() * 0.1 : 0.12 + Math.random() * 0.28,
+          y: py,
           descend: low ? 0.12 : 0,
           s: low ? 1.6 : 0.8 + Math.random() * 0.35, // 낮을수록 크게
           trail: [],

@@ -29,6 +29,16 @@ export function conditions({ wx, time, light = 1, windDir = 1 } = {}) {
   return { wind, windDir, rain, snow, storm, sea, haze, hour, month, warm, feed: twilight ? 1 : 0, night: light < 0.3 };
 }
 
+// 원근법: 거리(m) - 화면 깊이 d(0 수평선 ~ 1 해변)에서 수면 위 높이가 d²에 비례하므로 거리는 1/d²
+// (해변 앞 약 30m ~ 수평선 근처 약 7km). 화면 가로는 시야 약 60°(1.05 라디안)로 봄.
+export const seaDistance = (d) => 30 / Math.max(d * d, 0.0042);
+const FOV = 1.05;
+// 화면(가로 1.3배 구간)을 건너는 데 걸리는 시간(ms) = 각도 ÷ 각속도. 너무 짧거나 길지 않게 6초~20분
+export function shipCrossMs(depth, v) {
+  const omega = v / seaDistance(depth); // 라디안/초
+  return clamp((1.3 * FOV) / omega, 6, 1200) * 1000;
+}
+
 export class SeaLife {
   constructor() {
     this.ships = [];
@@ -72,12 +82,15 @@ export class SeaLife {
     // 알아볼 수 있는 크기로만: 너무 먼 수평선 끝에는 띄우지 않음 (밤 고깃배는 불빛이라 멀어도 알아봄)
     const depth = { cruise: rand(0.07, 0.14), fishing: env.night ? rand(0.06, 0.3) : rand(0.2, 0.4), yacht: rand(0.5, 0.64), ski: rand(0.56, 0.68) }[kind]; // 수상스키도 가까이 크게
     const dir = Math.random() < 0.5 ? 1 : -1;
-    // 화면을 건너는 데 걸리는 시간: 멀수록 느려 보임 (불멍처럼 천천히)
-    let cross = { cruise: rand(150, 220), fishing: rand(90, 150), yacht: rand(110, 170), ski: rand(28, 40) }[kind] * 1000;
-    // 작은 배는 파도가 높거나 맞바람이면 느려짐 (큰 유람선은 거의 그대로)
+    // 화면을 건너는 시간 = 물리(원근법): 화면 위 속도는 '실제 속도 ÷ 거리'(각속도).
+    // 수평선 가까운 큰 배는 실제로 빨라도 거의 멈춘 듯 천천히, 가까운 작은 배는 빨리 지나감.
     const c = env.cond;
     const small = kind === 'cruise' ? 0.15 : 1;
-    cross *= 1 + c.sea * 0.6 * small + (dir === -c.windDir ? c.sea * 0.25 * small : 0);
+    // 실제 속도(m/s): 유람선 14~20노트, 고깃배 낮 6~10노트·밤엔 불 켜고 거의 떠 있음, 요트 4~7노트, 수상스키 18~25노트
+    let v = { cruise: rand(7, 10), fishing: env.night ? rand(0.3, 1.2) : rand(3, 5), yacht: rand(2, 3.5), ski: rand(9, 13) }[kind];
+    // 작은 배는 파도가 높거나 맞바람이면 느려짐 (큰 유람선은 거의 그대로)
+    v /= 1 + c.sea * 0.6 * small + (dir === -c.windDir ? c.sea * 0.25 * small : 0);
+    const cross = shipCrossMs(depth, v);
     this.ships.push({ kind, depth, dir, start: now, cross, seed: Math.random() * 1000, lights: 6 + Math.floor(Math.random() * 6) });
     // 밤바다 고깃배는 몇 척이 줄지어 (동해 오징어잡이 불빛)
     if (kind === 'fishing' && env.night && Math.random() < 0.7) {
