@@ -7,6 +7,7 @@ import { cleanCustom, CUSTOM_GAP_MS, cleanChat } from './saycheck.js';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -1156,26 +1157,61 @@ function route(req, res) {
     });
     return;
   }
-  fs.readFile(filePath, (err, data) => {
-    if (!err && filePath.endsWith('index.html')) {
-      const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0];
-      const host = String(req.headers.host || '').replace(/[^a-zA-Z0-9.:-]/g, '');
-      if (host) data = Buffer.from(String(data).replace('content="og.png"', `content="${proto}://${host}/og.png"`));
-    }
-    if (err) {
+  // 글자 파일: 압축(br/gzip)해서 보내고, 바뀌지 않았으면 304로 본문 없이 (무료 서버 전송량 절약)
+  fs.stat(filePath, (serr, st) => {
+    if (serr || !st.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('찾을 수 없습니다');
       return;
     }
     const ext = path.extname(filePath);
-    res.writeHead(200, {
+    const isIndex = filePath.endsWith('index.html');
+    const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0];
+    const host = String(req.headers.host || '').replace(/[^a-zA-Z0-9.:-]/g, '');
+    const etag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${isIndex ? '-' + crypto.createHash('sha1').update(proto + host).digest('hex').slice(0, 6) : ''}"`;
+    const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      // 고칠 때마다 바로 반영되도록 항상 새로 확인 (이미지·글꼴만 잠시 보관)
+      // 고칠 때마다 바로 반영되도록 항상 새로 확인 (이미지만 잠시 보관). 확인은 304라 거의 공짜
       'Cache-Control': ['.png', '.svg', '.ico'].includes(ext) ? 'public, max-age=300' : 'no-cache',
-    });
-    res.end(data);
+      ETag: etag,
+      Vary: 'Accept-Encoding',
+    };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    const key = filePath + '|' + etag;
+    let c = staticCache.get(key);
+    if (!c) {
+      let data;
+      try {
+        data = fs.readFileSync(filePath);
+      } catch {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('찾을 수 없습니다');
+        return;
+      }
+      if (isIndex && host) data = Buffer.from(String(data).replace('content="og.png"', `content="${proto}://${host}/og.png"`));
+      c = { raw: data };
+      if (TEXT_EXT.has(ext) && data.length > 1024) {
+        c.br = zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } });
+        c.gz = zlib.gzipSync(data, { level: 9 });
+      }
+      if (staticCache.size > 300) staticCache.clear();
+      staticCache.set(key, c);
+    }
+    const ae = String(req.headers['accept-encoding'] || '');
+    let body = c.raw;
+    if (c.br && /\bbr\b/.test(ae)) (body = c.br), (headers['Content-Encoding'] = 'br');
+    else if (c.gz && /\bgzip\b/.test(ae)) (body = c.gz), (headers['Content-Encoding'] = 'gzip');
+    headers['Content-Length'] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : body);
   });
 }
+const TEXT_EXT = new Set(['.js', '.css', '.html', '.json', '.svg', '.webmanifest', '.txt', '.mjs']);
+const staticCache = new Map(); // 압축해 둔 파일 (파일이 바뀌면 ETag가 달라져 새로 만듦)
 
 
 // 아주 느리게 보내며 연결을 붙잡는 요청 막기 (헤더 15초, 전체 30초)
