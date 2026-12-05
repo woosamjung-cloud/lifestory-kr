@@ -2448,6 +2448,10 @@ export class Scene {
   drawBubbles(ctx, t) {
     if (!this.bubbles || !this.bubbles.length) return;
     this.bubbles = this.bubbles.filter((b) => t - b.t0 < (b.life || 6) * 1000);
+    // 부드럽게: 자리가 바뀌면(비켜 올라가기·사람이 움직이기) 순간이동하지 않고 스르르 따라감
+    const dt = Math.min(0.1, Math.max(0, (t - (this.bubT || t)) / 1000));
+    this.bubT = t;
+    const follow = 1 - Math.exp(-dt * 9);
     const placed = [];
     const items = [];
     // 새 말풍선부터 자리를 잡고(제자리), 겹치는 오래된 말풍선은 그 위로
@@ -2464,33 +2468,47 @@ export class Scene {
       const lines = this.wrapText(ctx, b.text, maxW - pad * 2);
       const tw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2;
       const lh = fs * (big ? 1.45 : 1.35);
-      const h = Math.max(22, sl.s * 0.3, lines.length * lh + (big ? 16 : 10));
-      const x = Math.max(this.camX + 6, Math.min(this.camX + this.W - tw - 6, sl.x - tw / 2));
+      // 나·포근이 같은 모양: 높이는 줄 수로만, 짧은 말도 동그랗지 않게 최소 너비
+      const twMin = Math.max(tw, fs * 3.4);
+      const h = lines.length * lh + (big ? 18 : 12);
+      const x = Math.max(this.camX + 6, Math.min(this.camX + this.W - twMin - 6, sl.x - twMin / 2));
       const leave = clamp(1 - (life - age) / 1.2); // 마지막 1.2초: 0→1
-      let y = sl.y - sl.s * (b.self ? 2.05 : 1.55) - h - (1 - clamp(age / 0.3)) * 6; // 내 말풍선은 "나" 이름표 위로
+      let y = sl.y - sl.s * (b.self ? 2.05 : 1.55) - h; // 내 말풍선은 "나" 이름표 위로
       for (let k = 0; k < 6; k++) {
-        const hit = placed.find((r) => x < r.x + r.w + 4 && x + tw + 4 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y);
+        const hit = placed.find((r) => x < r.x + r.w + 4 && x + twMin + 4 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y);
         if (!hit) break;
         y = hit.y - h - 8;
       }
       y = Math.max(8, y);
-      placed.push({ x, y, w: tw, h });
+      placed.push({ x, y, w: twMin, h });
+      // 목표 자리로 부드럽게 (처음 나올 땐 제자리에서 시작)
+      if (b.sx == null) (b.sx = x), (b.sy = y);
+      b.sx += (x - b.sx) * follow;
+      b.sy += (y - b.sy) * follow;
       const ease = leave * leave * (3 - 2 * leave);
-      y -= ease * (big ? 34 : 22); // 사라질 때 위로 살짝 떠오름
-      items.push({ b, sl, big, fs, font, pad, lines, tw, lh, h, x, y, a: clamp(age / 0.3) * (1 - ease) });
+      const yy = b.sy - ease * (big ? 34 : 22); // 사라질 때 위로 살짝 떠오름
+      // 나타날 때: 아래에서 살짝 떠오르며 톡 커짐 (0.4초)
+      const k0 = clamp(age / 0.4);
+      const pop = 1 - (1 - k0) ** 3;
+      const sc = 0.82 + 0.18 * pop + 0.05 * Math.sin(k0 * Math.PI) * (1 - k0);
+      items.push({ b, sl, big, fs, font, pad, lines, tw: twMin, lh, h, x: b.sx, y: yy + (1 - pop) * 10, sc, a: pop * (1 - ease) });
     }
     for (const it of items.reverse()) {
       const { b, sl, big, font, pad, lines, tw, lh, h, x, y } = it;
       ctx.save();
       ctx.globalAlpha = it.a;
+      // 꼬리 쪽(아래 가운데)을 중심으로 크기 변화
+      const ox = clamp(sl.x, x + 14, x + tw - 14);
+      ctx.translate(ox, y + h);
+      ctx.scale(it.sc, it.sc);
+      ctx.translate(-ox, -(y + h));
       ctx.font = font;
-      if (big) {
-        ctx.shadowColor = 'rgba(0,0,0,0.28)';
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 2;
-      }
-      ctx.fillStyle = b.self ? 'rgba(255,240,205,0.98)' : big ? 'rgba(255,255,255,0.98)' : 'rgba(255,255,255,0.95)';
-      roundRect(ctx, x, y, tw, h, lines.length > 1 ? Math.min(16, h / 2) : h / 2);
+      ctx.shadowColor = big ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.16)';
+      ctx.shadowBlur = big ? 10 : 6;
+      ctx.shadowOffsetY = 2;
+      // 같은 모양, 색만 살짝 다르게: 나는 따뜻한 크림색, 다른 사람·포근이는 하얀색
+      ctx.fillStyle = b.self ? 'rgba(255,238,206,0.98)' : 'rgba(255,255,255,0.97)';
+      roundRect(ctx, x, y, tw, h, Math.min(18, h / 2));
       ctx.fill();
       ctx.shadowColor = 'transparent';
       // 꼬리: 말한 사람 쪽으로 (비켜 올라간 말풍선은 꼬리 없이)
@@ -2503,9 +2521,9 @@ export class Scene {
         ctx.fill();
       }
       ctx.fillStyle = big ? '#24170f' : '#3b2a20';
-      ctx.textAlign = 'left';
+      ctx.textAlign = lines.length === 1 ? 'center' : 'left';
       ctx.textBaseline = 'middle';
-      lines.forEach((l, i) => ctx.fillText(l, x + pad, y + h / 2 + 1 + (i - (lines.length - 1) / 2) * lh));
+      lines.forEach((l, i) => ctx.fillText(l, lines.length === 1 ? x + tw / 2 : x + pad, y + h / 2 + 1 + (i - (lines.length - 1) / 2) * lh));
       ctx.restore();
     }
   }
@@ -2966,7 +2984,7 @@ export class Scene {
       this.westCoast = {
         far: [isl(-0.05, 0.3, 0.013, 0.3), isl(0.34, 0.78, 0.018, 0.35), isl(0.82, 1.08, 0.011, 0.25)],
         mid: [isl(0.05, 0.22, 0.032, 0.5, true), isl(0.58, 0.74, 0.026, 0.55, true)],
-        near: [isl(0.86, 0.95, 0.02, 0.8)],
+        near: [isl(0.85, 0.96, 0.014, 0.3)], // 등대가 선 낮고 둥근 바위섬
         bridge: { u0: 0.2, u1: 0.44, t1: 0.27, t2: 0.37 },
         lights: Array.from({ length: 26 }, () => ({ u: rnd(), ph: rnd() * 6, s: 0.6 + rnd() * 0.8 })),
       };
@@ -3090,34 +3108,83 @@ export class Scene {
     // 중간 섬 (나무가 있는 섬)
     drawLayer(wc.mid, 1.6, mix(dark, hor, 0.28), 0.5 * sat);
     // 가까운 작은 바위섬 + 하얀 등대
-    drawLayer(wc.near, 2.1, mix(dark, [0, 0, 0], 0.15), 0.6 * sat);
+    drawLayer(wc.near, 2.1, mix(dark, hor, 0.1), 0.6 * sat);
     {
+      // 등대: 바위섬 위 콘크리트 받침 + 위로 갈수록 가늘어지는 하얀 탑 + 난간 + 등롱(유리) + 붉은 지붕.
+      // 멀리 있으니 섬처럼 대기에 묻혀 색이 옅어짐 (흐리면 더 뿌옇게) → 풍경에서 튀지 않게
       const n = wc.near[0];
-      const mid = n.pts[Math.floor(n.pts.length / 2)];
+      const mid = n.pts[Math.floor(n.pts.length * 0.5)];
       const lx = mid[0] * W - shift * 2.1;
-      const ly = baseY - mid[1] * H;
-      const lh = H * 0.03;
-      ctx.fillStyle = night > 0.5 ? rgb(mix([235, 235, 240], [40, 40, 55], night * 0.7)) : rgb(mix([245, 243, 238], dark, 0.25 + 0.5 * sat));
+      const ly = baseY - mid[1] * H + 1;
+      const u = H * 0.0011; // 등대 단위 (탑 높이 약 26u)
+      const haze = clamp(0.28 + 0.45 * sat + (1 - light) * 0.1);
+      const air = (c) => rgb(mix(mix(c, dark, night * 0.75), hor, haze * (1 - night * 0.5)));
+      const sunSide = this.sunX != null ? (this.sunX < lx ? -1 : 1) : -1; // 해 쪽이 밝고 반대쪽이 그늘
+      const ctxFillPoly = (pts, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => (i ? ctx.lineTo(lx + x * u, ly - y * u) : ctx.moveTo(lx + x * u, ly - y * u)));
+        ctx.closePath();
+        ctx.fill();
+      };
+      // 받침
+      ctxFillPoly([[-5.5, 0], [-5, 2.2], [5, 2.2], [5.5, 0]], air([150, 148, 142]));
+      // 탑: 해 쪽 절반은 밝게, 반대쪽은 그늘
+      const bw = 3.2, tw = 2.1, th = 21;
+      ctxFillPoly([[-bw, 2.2], [-tw, th], [tw, th], [bw, 2.2]], air([238, 236, 230]));
+      ctxFillPoly(sunSide < 0 ? [[0, 2.2], [0, th], [tw, th], [bw, 2.2]] : [[-bw, 2.2], [-tw, th], [0, th], [0, 2.2]], air([196, 198, 204]));
+      // 탑 가운데 붉은 띠 (항구 오른쪽을 알리는 등대 색)
+      ctxFillPoly([[-2.75, 10], [-2.5, 13.5], [2.5, 13.5], [2.75, 10]], air([182, 70, 60]));
+      // 난간(전망대)
+      ctxFillPoly([[-3.3, th], [-3.3, th + 1.1], [3.3, th + 1.1], [3.3, th]], air([70, 66, 64]));
+      // 등롱: 낮엔 하늘이 비치는 어두운 유리, 밤엔 따뜻한 불빛
+      const lampOn = night > 0.1;
+      ctxFillPoly([[-1.7, th + 1.1], [-1.7, th + 4], [1.7, th + 4], [1.7, th + 1.1]], lampOn ? rgb(mix([90, 96, 110], [255, 236, 170], night)) : air([84, 96, 112]));
+      // 지붕(돔) + 꼭지
+      ctx.fillStyle = air([168, 62, 54]);
       ctx.beginPath();
-      ctx.moveTo(lx - H * 0.0035, ly + 1);
-      ctx.lineTo(lx - H * 0.0022, ly - lh);
-      ctx.lineTo(lx + H * 0.0022, ly - lh);
-      ctx.lineTo(lx + H * 0.0035, ly + 1);
+      ctx.moveTo(lx - 2.1 * u, ly - (th + 4) * u);
+      ctx.quadraticCurveTo(lx, ly - (th + 7.2) * u, lx + 2.1 * u, ly - (th + 4) * u);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#c8453e';
-      ctx.fillRect(lx - H * 0.003, ly - lh - H * 0.006, H * 0.006, H * 0.006);
-      // 밤: 등대 불빛이 천천히 돌며 비춤
-      if (night > 0.1) {
-        const sw = (nowMs / 6000) % 1;
-        const beam = Math.max(0, Math.sin(sw * Math.PI * 2));
-        const g = ctx.createRadialGradient(lx, ly - lh - H * 0.003, 0, lx, ly - lh - H * 0.003, H * 0.03);
-        g.addColorStop(0, `rgba(255,245,200,${(night * (0.5 + 0.5 * beam)).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(255,245,200,0)');
+      ctx.fillRect(lx - 0.25 * u, ly - (th + 8.2) * u, 0.5 * u, 1.4 * u);
+      // 물가 하얀 물결 (받침에 부딪히는 잔물결)
+      ctx.fillStyle = `rgba(255,255,255,${(0.25 * (1 - night * 0.6) * (1 - haze * 0.5)).toFixed(3)})`;
+      const lap = Math.sin(nowMs / 1400) * 0.6;
+      ctx.fillRect(lx - (7 + lap) * u, ly + 0.2 * u, (14 + lap * 2) * u, 0.7 * u);
+      // 밤: 등롱에서 빛줄기가 천천히 돌며 비춤 (빛줄기가 이쪽을 향할 때 반짝)
+      if (lampOn) {
+        const cx = lx;
+        const cy = ly - (th + 2.6) * u;
+        const ang = (nowMs / 7000) * Math.PI * 2; // 7초에 한 바퀴
+        const facing = Math.max(0, Math.cos(ang)); // 1이면 우리 쪽
+        const side = Math.sin(ang); // 빛줄기가 화면에서 왼쪽/오른쪽으로
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        // 빛줄기: 옆으로 뻗을 때 길게, 우리 쪽일 땐 짧고 밝게
+        const len = H * 0.09 * Math.abs(side) + H * 0.01;
+        const spread = H * 0.006 + H * 0.01 * (1 - Math.abs(side));
+        const g = ctx.createLinearGradient(cx, cy, cx + side * len, cy);
+        g.addColorStop(0, `rgba(255,240,190,${(night * 0.35).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255,240,190,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(lx, ly - lh - H * 0.003, H * 0.03, 0, Math.PI * 2);
+        ctx.moveTo(cx, cy - 0.6 * u);
+        ctx.lineTo(cx + side * len, cy - spread);
+        ctx.lineTo(cx + side * len, cy + spread);
+        ctx.lineTo(cx, cy + 0.6 * u);
+        ctx.closePath();
         ctx.fill();
+        // 이쪽을 비출 때 반짝 (빛이 눈에 들어옴)
+        const r = H * (0.006 + 0.03 * facing ** 6);
+        const gl = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+        gl.addColorStop(0, `rgba(255,248,215,${(night * (0.55 + 0.45 * facing ** 6)).toFixed(3)})`);
+        gl.addColorStop(1, 'rgba(255,240,190,0)');
+        ctx.fillStyle = gl;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
   }
