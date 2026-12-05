@@ -303,7 +303,7 @@ export function startPoster(canvas) {
   }
 
   // 꿈의 고래: 열차 뒤 바다에서 하늘로 솟구치는 빛나는 혹등고래 (야광 플랑크톤이 몸에서 쏟아져 내림)
-  const sparks = Array.from({ length: 220 }, () => ({ a: rnd(), b: rnd() * 2 - 1, s: 0.5 + rnd() * 1.6, p: rnd() * TAU, f: rnd() }));
+  const sparks = Array.from({ length: 420 }, () => ({ a: rnd(), b: rnd() * 2 - 1, s: 0.5 + rnd() * 1.6, p: rnd() * TAU, f: rnd() }));
   function drawWhale(t, hz) {
     const L = Math.min(W * 0.82, H * 0.5); // 몸길이
     const bx = W * 0.34; // 물을 박차고 나온 자리
@@ -311,8 +311,8 @@ export function startPoster(canvas) {
     const ang = -1.22; // 하늘로 솟구침 (머리가 위, 살짝 오른쪽)
     // 물 위 빛 번짐
     const pool = ctx.createRadialGradient(bx, hz + H * 0.02, 0, bx, hz + H * 0.02, W * 0.5);
-    pool.addColorStop(0, 'rgba(120,255,225,0.38)');
-    pool.addColorStop(0.4, 'rgba(60,190,200,0.14)');
+    pool.addColorStop(0, 'rgba(130,255,230,0.6)');
+    pool.addColorStop(0.4, 'rgba(60,200,210,0.22)');
     pool.addColorStop(1, 'rgba(60,190,200,0)');
     ctx.fillStyle = pool;
     ctx.fillRect(0, hz - H * 0.15, W, H * 0.4);
@@ -324,11 +324,26 @@ export function startPoster(canvas) {
     ctx.translate(bx, hz + L * 0.12 - rise);
     ctx.rotate(ang);
     const T = L * 0.2; // 몸 두께
-    // 몸통
+    // 고래 둘레 빛무리 (숨 쉬듯 밝아졌다 어두워짐)
+    const breath = reduce ? 1 : 0.85 + 0.15 * Math.sin(t / 1800);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(L * 0.4, 0);
+    ctx.scale(1, 0.42);
+    const halo = ctx.createRadialGradient(0, 0, L * 0.1, 0, 0, L * 0.85);
+    halo.addColorStop(0, `rgba(90,255,220,${(0.32 * breath).toFixed(3)})`);
+    halo.addColorStop(0.5, `rgba(60,200,230,${(0.12 * breath).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(60,200,230,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, L * 0.85, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // 몸통: 안에서 빛이 비치는 듯 밝은 청록
     const g = ctx.createLinearGradient(0, -T, 0, T);
-    g.addColorStop(0, '#173a52');
-    g.addColorStop(0.55, '#0f2639');
-    g.addColorStop(1, '#2f6a72');
+    g.addColorStop(0, '#1f5a6e');
+    g.addColorStop(0.5, '#174456');
+    g.addColorStop(1, '#4fa7a3');
     const body = new Path2D();
     body.moveTo(L, -T * 0.05);
     body.bezierCurveTo(L * 0.97, -T * 0.55, L * 0.8, -T * 0.95, L * 0.55, -T);
@@ -339,11 +354,19 @@ export function startPoster(canvas) {
     body.bezierCurveTo(L * 0.8, T * 0.85, L * 0.96, T * 0.5, L, -T * 0.05);
     body.closePath();
     // 몸 가장자리 빛 (달빛·해 쪽)
-    ctx.shadowColor = 'rgba(120,255,230,0.55)';
-    ctx.shadowBlur = L * 0.05;
+    ctx.shadowColor = `rgba(130,255,235,${(0.95 * breath).toFixed(3)})`;
+    ctx.shadowBlur = L * 0.12;
     ctx.fillStyle = g;
     ctx.fill(body);
+    ctx.fill(body); // 두 번 칠해 빛 번짐을 진하게
     ctx.shadowColor = 'transparent';
+    // 테두리 빛선
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(170,255,240,${(0.55 * breath).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.2, L * 0.007);
+    ctx.stroke(body);
+    ctx.restore();
     // 배 주름
     ctx.save();
     ctx.clip(body);
@@ -362,8 +385,17 @@ export function startPoster(canvas) {
       const x = -L * 0.25 + sp.a * L * 1.2;
       const y = sp.b * T * 0.95;
       const tw = 0.5 + 0.5 * Math.sin(t / 500 + sp.p);
-      ctx.fillStyle = `rgba(140,255,225,${(0.15 + 0.45 * tw * (sp.b > 0 ? 1 : 0.6)).toFixed(3)})`;
-      ctx.fillRect(x, y, sp.s, sp.s);
+      const a = (0.25 + 0.75 * tw * (sp.b > 0 ? 1 : 0.7)) * breath;
+      ctx.fillStyle = `rgba(150,255,230,${a.toFixed(3)})`;
+      ctx.fillRect(x, y, sp.s * 1.3, sp.s * 1.3);
+      // 몇 개는 별처럼 크게 반짝
+      if (sp.s > 1.7 && tw > 0.8) {
+        const gl = ctx.createRadialGradient(x, y, 0, x, y, sp.s * 6);
+        gl.addColorStop(0, `rgba(200,255,245,${(0.7 * a).toFixed(3)})`);
+        gl.addColorStop(1, 'rgba(150,255,230,0)');
+        ctx.fillStyle = gl;
+        ctx.fillRect(x - sp.s * 6, y - sp.s * 6, sp.s * 12, sp.s * 12);
+      }
     }
     ctx.restore();
     // 혹등고래 머리의 혹들 (알아보기 쉽게)
@@ -401,7 +433,7 @@ export function startPoster(canvas) {
     ctx.globalCompositeOperation = 'lighter';
     const cos = Math.cos(ang);
     const sin = Math.sin(ang);
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 340; i++) {
       const sp = sparks[i];
       const along = -0.2 + sp.a * 0.9; // 몸 아랫면 어디서 떨어지는지
       const ox = bx + cos * along * L - sin * T * 0.85;
@@ -410,12 +442,12 @@ export function startPoster(canvas) {
       const x = ox + sp.b * L * 0.04 + k * L * 0.05;
       const y = oy + k * k * (hz - oy + H * 0.02);
       if (y > hz + 2) continue;
-      ctx.fillStyle = `rgba(150,255,230,${(0.6 * (1 - k)).toFixed(3)})`;
-      ctx.fillRect(x, y, sp.s * 1.2, sp.s * (1.5 + k * 3));
+      ctx.fillStyle = `rgba(160,255,235,${(0.85 * (1 - k)).toFixed(3)})`;
+      ctx.fillRect(x, y, sp.s * 1.4, sp.s * (1.5 + k * 3.5));
     }
     // 물보라 (물 위 하얗게 부서짐)
     for (let i = 0; i < 40; i++) {
-      const sp = sparks[i + 160];
+      const sp = sparks[i + 340];
       const ph = (t / 1600 + sp.f) % 1;
       const x = bx - L * 0.12 + sp.a * L * 0.35;
       const y = hz - Math.sin(ph * Math.PI) * H * 0.05 * sp.s;
