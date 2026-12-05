@@ -24,7 +24,7 @@ import { Ambience } from './ambience.js';
 import { Music } from './music.js';
 import { setupBuddy } from './buddy.js';
 import { startPoster } from './poster.js';
-import { drawAd } from './billboard.js';
+import { startAds } from './billboard.js';
 import { preloadFirebase, googleLogin, sendEmailLink, isEmailLinkUrl, finishEmailLink } from './fblogin.js';
 import { isIOS, isStandalone, pushSupported, canInstall, onInstallChange, promptInstall, setAlerts, resyncAlerts } from './notify.js';
 
@@ -831,19 +831,16 @@ function posterOn() {
   if (!poster) return;
   if (wzStep === 1 && bbIndex === 0 && state.screen === 'home' && !document.hidden) poster.play();
   else poster.pause();
-  if (wzStep === 1) drawAds();
+  drawAds();
 }
 // ---------- 대합실 광고판: 좌우로 밀어 넘기기 (대문 · 정동진 · 정서진) ----------
 var bbIndex = 0; // var: posterOn()이 먼저 불려도 안전
 const bbTrack = $('bb-track');
-var adSize = new WeakMap(); // var: posterOn()이 먼저 불려도 안전
+var ads = null; // var: posterOn()이 먼저 불려도 안전
+var AD_KINDS = [null, 'east', 'west', 'gan']; // var: 먼저 불려도 안전
 function drawAds() {
-  document.querySelectorAll('.ad-art').forEach((c) => {
-    const key = `${c.clientWidth}x${c.clientHeight}`;
-    if (!c.clientWidth || adSize.get(c) === key) return;
-    adSize.set(c, key);
-    drawAd(c, c.dataset.kind);
-  });
+  if (!ads) ads = startAds();
+  ads.show(wzStep === 1 && state.screen === 'home' && !document.hidden ? AD_KINDS[bbIndex] || null : null);
 }
 function renderAds() {
   const now = realNow();
@@ -868,7 +865,7 @@ bbTrack.addEventListener('scroll', () => {
   posterOn();
 }, { passive: true });
 document.querySelectorAll('.bb-dot').forEach((d) => d.addEventListener('click', () => bbGo(Number(d.dataset.i))));
-window.addEventListener('resize', () => { if (wzStep === 1) drawAds(); });
+window.addEventListener('resize', () => { if (ads) ads.resize(); });
 document.addEventListener('visibilitychange', () => posterOn());
 goStep(1);
 
