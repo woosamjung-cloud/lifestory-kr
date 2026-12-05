@@ -407,7 +407,7 @@ textarea { resize: none; line-height: 1.5; }
 .bd-bar[hidden] { display: none; }
 #ride.talking .actions { visibility: hidden; }
 /* 키보드가 올라와 있는 동안: 가운데 버튼들은 잠깐 숨기고 그림만 */
-#ride.typing .itembar, #ride.typing .hud-side, body.kb-up #toast { visibility: hidden; }
+#ride.typing .itembar, #ride.typing .item-stack, #ride.typing .hud-side, body.kb-up #toast { visibility: hidden; }
 #scene { transition: transform 0.25s ease-out; }
 .bd-bar input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: #3b2a20; outline: none; font-family: "Noto Sans KR", sans-serif; }
 .bd-bar input::placeholder { color: #9a8573; }
@@ -455,14 +455,26 @@ textarea { resize: none; line-height: 1.5; }
 }
 
 /* ---------- 아이템 바 ---------- */
+/* 아이템이 늘어도 한 줄 유지: 넘치면 옆으로 밀어서 봄 (두 줄로 쌓여 캐릭터를 가리지 않게) */
 .itembar {
   margin-top: auto;
   display: flex;
-  justify-content: center;
   gap: 8px;
-  padding: 0 16px;
-  flex-wrap: wrap;
+  padding: 2px 16px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
 }
+.itembar::-webkit-scrollbar { display: none; }
+/* 산 아이템: 버튼 줄 위 오른쪽 가장자리에 세로로 쌓음 (캐릭터·모닥불은 가운데라 겹치지 않음) */
+.item-stack { margin-top: auto; align-self: flex-end; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px 8px 0; }
+.item-stack + .itembar { margin-top: 0; }
+.item-stack .item-btn { width: 44px; height: 44px; padding: 0; font-size: 20px; }
+.itembar::before, .itembar::after { content: ''; flex: 1 0 0; } /* 자리가 남으면 가운데, 넘치면 왼쪽부터 */
+.itembar > .item-btn { flex: none; white-space: nowrap; }
 .item-btn {
   background: var(--glass);
   border: 1px solid var(--glass-line);
@@ -588,7 +600,12 @@ textarea { resize: none; line-height: 1.5; }
     padding: 0;
     flex-direction: column;
     align-items: flex-end;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
+  .itembar::before, .itembar::after { display: none; }
+  .item-stack { position: fixed; right: 20px; bottom: calc(170px + var(--safe-b)); padding: 0; }
   .actions { margin-top: auto; }
 }
 

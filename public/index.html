@@ -274,12 +274,15 @@
         <button class="btn primary" type="submit">보내기</button>
       </form>
     </section>
-    <div class="itembar" id="itembar" aria-label="내 아이템">
+    <!-- 산 아이템: 오른쪽 가장자리에 세로로 (아래 버튼 줄이 두 줄로 늘어 캐릭터를 가리지 않게) -->
+    <div class="item-stack" id="item-stack" aria-label="내 아이템">
       <button class="item-btn" data-item="candle" hidden title="촛불 켜고 끄기">🕯️</button>
       <button class="item-btn" data-item="flash" hidden title="후레쉬 흔들기">🔦</button>
       <button class="item-btn" data-item="fireworks" hidden title="폭죽 쏘기">🎆</button>
       <button class="item-btn" data-item="bigfire" hidden title="큰 캠프파이어 켜고 끄기">🔥</button>
       <button class="item-btn" data-item="bgsound" hidden title="잠들 때까지 소리 켜두기">🎧</button>
+    </div>
+    <div class="itembar" id="itembar" aria-label="이야기·한마디·상점">
       <button class="item-btn bd-talk" id="bd-talk" hidden title="AI 친구와 이야기">🧸 <span>포근이와 이야기</span></button>
       <button class="item-btn" id="open-say" title="응원 한마디">💬 <span>한마디</span></button>
       <button class="item-btn shop-btn" id="open-shop" title="상점">🎁 <span>상점</span></button>
