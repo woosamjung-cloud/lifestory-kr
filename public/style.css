@@ -1011,12 +1011,12 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .trip-row:has(input:checked) .trip-opt:not(:has(input:checked)) { opacity: 0.65; }
 
 /* ---------- 1 대합실: 영화 포스터 ---------- */
-.step.poster { position: relative; overflow: hidden; border-radius: 18px; margin: 0 -6px; padding: 18px 16px 14px; color: #fbeedd; text-align: center; justify-content: flex-start; isolation: isolate; background: #0d0f24; }
+.bb-slide { position: relative; overflow: hidden; border-radius: 18px; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; padding: 18px 16px 14px; color: #fbeedd; text-align: center; justify-content: flex-start; isolation: isolate; background: #0d0f24; }
 .poster-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
-.step.poster::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(8, 10, 30, 0.55) 0%, rgba(8, 10, 30, 0) 30%, rgba(8, 10, 30, 0) 62%, rgba(8, 8, 24, 0.82) 100%); }
+.bb-slide::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(8, 10, 30, 0.55) 0%, rgba(8, 10, 30, 0) 30%, rgba(8, 10, 30, 0) 62%, rgba(8, 8, 24, 0.82) 100%); }
 .poster-kicker { margin: 0; font-size: 11px; letter-spacing: 0.32em; color: rgba(255, 236, 205, 0.8); }
-.step.poster h1 { margin: 6px 0 2px; color: #fff6e6; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55), 0 0 30px rgba(255, 190, 120, 0.25); }
-.step.poster .tagline { margin: 0; color: #ffc98f; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.bb-slide h1 { margin: 6px 0 2px; color: #fff6e6; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55), 0 0 30px rgba(255, 190, 120, 0.25); }
+.bb-slide .tagline { margin: 0; color: #ffc98f; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
 .poster-space { flex: 1; min-height: 40px; }
 .poster-quote { margin: 0 auto 6px; padding: 0; background: none; border: 0; max-width: 340px; }
 .poster-quote .picket-tag { position: static; display: block; font-size: 11px; letter-spacing: 0.08em; color: rgba(255, 226, 180, 0.85); margin-bottom: 2px; }
@@ -1024,10 +1024,28 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .poster-quote blockquote { margin: 0; font-family: var(--title); font-size: 19px; line-height: 1.4; color: #fff3e0; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
 .poster-quote blockquote::before { content: '“'; } .poster-quote blockquote::after { content: '”'; }
 .poster-quote figcaption { font-size: 11px; color: rgba(255, 226, 190, 0.7); margin-top: 2px; text-align: center; }
-.step.poster .lead { margin: 4px 0 6px; font-size: 13px; line-height: 1.5; color: rgba(255, 240, 222, 0.85); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+.bb-slide .lead { margin: 4px 0 6px; font-size: 13px; line-height: 1.5; color: rgba(255, 240, 222, 0.85); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
 .poster-billing { margin: 2px 0 0; font-size: 9.5px; line-height: 1.55; letter-spacing: 0.04em; color: rgba(255, 232, 205, 0.62); text-transform: uppercase; }
 .poster-billing b { font-weight: 700; color: rgba(255, 238, 215, 0.85); margin: 0 2px 0 6px; }
 .poster-billing b:first-child { margin-left: 0; }
-@media (max-height: 700px) { .step.poster .lead { display: none; } }
+@media (max-height: 700px) { .bb-slide .lead { display: none; } }
 /* 포스터 부제: 고딕체 (대표님 지정) */
-.step.poster .tagline { font-family: var(--font); font-weight: 700; font-size: 17px; letter-spacing: 0.04em; }
+.bb-slide .tagline { font-family: var(--font); font-weight: 700; font-size: 17px; letter-spacing: 0.04em; }
+
+/* 대합실 광고판: 좌우로 밀어 넘기기 (대문 · 정동진 · 정서진) */
+.step.billboards { margin: 0 -6px; gap: 8px; }
+.bb-track { flex: 1; min-height: 0; display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 18px; }
+.bb-track::-webkit-scrollbar { display: none; }
+.ad-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
+.ad-title { margin: 4px 0 0; font-family: var(--title); font-weight: 400; font-size: 46px; line-height: 1.1; color: #fff6e6; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55); }
+.bb-slide.ad .tagline { font-size: 15px; word-break: keep-all; }
+.ad-points { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ad-points li { padding: 7px 8px; border-radius: 12px; background: rgba(14, 12, 34, 0.55); border: 1px solid rgba(255, 230, 200, 0.22); font-size: 13px; font-weight: 700; color: #fff3e0; text-align: left; word-break: keep-all; backdrop-filter: blur(4px); }
+.ad-for { margin: 0 0 4px; font-size: 12.5px; color: rgba(255, 226, 190, 0.9); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+.ad-live { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: #ffd08a; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); min-height: 1.2em; }
+.bb-dots { flex: none; display: flex; justify-content: center; gap: 6px; }
+.bb-dot { border: 1.5px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; min-height: 30px; }
+.bb-dot.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+@media (max-height: 700px) { .ad-for { display: none; } .ad-title { font-size: 38px; } }
+.ad-points li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 360px) { .ad-points li { font-size: 12px; padding: 6px; } }

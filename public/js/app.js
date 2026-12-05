@@ -24,6 +24,7 @@ import { Ambience } from './ambience.js';
 import { Music } from './music.js';
 import { setupBuddy } from './buddy.js';
 import { startPoster } from './poster.js';
+import { drawAd } from './billboard.js';
 import { preloadFirebase, googleLogin, sendEmailLink, isEmailLinkUrl, finishEmailLink } from './fblogin.js';
 import { isIOS, isStandalone, pushSupported, canInstall, onInstallChange, promptInstall, setAlerts, resyncAlerts } from './notify.js';
 
@@ -515,6 +516,7 @@ function updateDepartures() {
     b.querySelector('.dt-label').textContent = x.label;
     b.querySelector('.dt-count').textContent = x.count;
   });
+  renderAds();
 }
 
 function applyEvent(ev, { animate = false } = {}) {
@@ -827,9 +829,46 @@ $('wz-quick').addEventListener('click', () => {
 var poster = startPoster($('poster-art')); // var: show()가 먼저 불려도 안전
 function posterOn() {
   if (!poster) return;
-  if (wzStep === 1 && state.screen === 'home' && !document.hidden) poster.play();
+  if (wzStep === 1 && bbIndex === 0 && state.screen === 'home' && !document.hidden) poster.play();
   else poster.pause();
+  if (wzStep === 1) drawAds();
 }
+// ---------- 대합실 광고판: 좌우로 밀어 넘기기 (대문 · 정동진 · 정서진) ----------
+var bbIndex = 0; // var: posterOn()이 먼저 불려도 안전
+const bbTrack = $('bb-track');
+var adSize = new WeakMap(); // var: posterOn()이 먼저 불려도 안전
+function drawAds() {
+  document.querySelectorAll('.ad-art').forEach((c) => {
+    const key = `${c.clientWidth}x${c.clientHeight}`;
+    if (!c.clientWidth || adSize.get(c) === key) return;
+    adSize.set(c, key);
+    drawAd(c, c.dataset.kind);
+  });
+}
+function renderAds() {
+  const now = realNow();
+  document.querySelectorAll('.ad-live').forEach((el) => {
+    const x = destText(el.dataset.live, now);
+    el.textContent = x ? `${tOr('ad.today', '오늘')} ${t(`event.${x.kind}`)} ${formatHM(x.ev.time)} · ${x.label} ${x.count}` : '';
+  });
+}
+function bbGo(i) {
+  bbTrack.scrollTo({ left: i * (bbTrack.clientWidth + 10), behavior: 'smooth' });
+}
+bbTrack.addEventListener('scroll', () => {
+  const i = Math.round(bbTrack.scrollLeft / (bbTrack.clientWidth + 10));
+  if (i === bbIndex) return;
+  bbIndex = i;
+  document.querySelectorAll('.bb-dot').forEach((d) => {
+    const on = Number(d.dataset.i) === i;
+    d.classList.toggle('on', on);
+    d.setAttribute('aria-selected', String(on));
+  });
+  renderAds();
+  posterOn();
+}, { passive: true });
+document.querySelectorAll('.bb-dot').forEach((d) => d.addEventListener('click', () => bbGo(Number(d.dataset.i))));
+window.addEventListener('resize', () => { if (wzStep === 1) drawAds(); });
 document.addEventListener('visibilitychange', () => posterOn());
 goStep(1);
 

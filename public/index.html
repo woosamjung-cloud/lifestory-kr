@@ -47,7 +47,9 @@
 
       <div class="wz-body">
       <!-- 1 대합실: 영화 포스터 (이불 덮은 특급열차 + 꿈의 고래) -->
-      <div class="step home-intro poster" data-step="1">
+      <div class="step home-intro billboards" data-step="1">
+       <div class="bb-track" id="bb-track" aria-roledescription="carousel" aria-label="대합실 광고판">
+       <div class="bb-slide poster" data-i="0" aria-label="1/3">
         <canvas class="poster-art" id="poster-art" aria-hidden="true"></canvas>
         <p class="poster-kicker">방구석 출발 · 해돋이 도착</p>
         <h1 id="home-title" data-i18n="home.title">이불 밖은 추우니까</h1>
@@ -62,6 +64,45 @@
         <p class="lead" data-i18n-html="home.lead">잠옷 입고 탑승하세요. 혼자 보면 추우니까,<br>정동진 해돋이와 정서진 노을을 같이 봐요.</p>
         <p class="poster-billing"><b>출연</b> 당신 · 그리운 사람 · 포근이 <b>촬영지</b> 정동진 · 정서진<br><b>매일 해돋이·해넘이 상영</b> · 가입·설치 없음 · 무료 탑승</p>
         <p class="my-days" id="my-days" hidden></p>
+       </div>
+       <!-- 정동진 광고판: 해돋이 매력 -->
+       <div class="bb-slide ad" data-i="1" data-place="east" aria-label="2/3">
+        <canvas class="ad-art" data-kind="east" aria-hidden="true"></canvas>
+        <p class="poster-kicker">동해 · 해돋이 상영관</p>
+        <h2 class="ad-title">정동진</h2>
+        <p class="tagline">바다 바로 앞 기차역에서 맞는 해돋이</p>
+        <div class="poster-space"></div>
+        <ul class="ad-points">
+          <li>🌅 수평선 위 해돋이</li>
+          <li>🚉 역 바로 앞이 바다</li>
+          <li>⏳ 언덕 위 모래시계</li>
+          <li>🐬 가끔 돌고래 떼</li>
+        </ul>
+        <p class="ad-for">새 출발 · 새해 다짐 · 아침 소원에 딱</p>
+        <p class="ad-live" data-live="east"></p>
+       </div>
+       <!-- 정서진 광고판: 해넘이 매력 -->
+       <div class="bb-slide ad" data-i="2" data-place="west" aria-label="3/3">
+        <canvas class="ad-art" data-kind="west" aria-hidden="true"></canvas>
+        <p class="poster-kicker">서해 · 해넘이 상영관</p>
+        <h2 class="ad-title">정서진</h2>
+        <p class="tagline">광화문에서 똑바로 서쪽 끝, 하루를 보내는 노을</p>
+        <div class="poster-space"></div>
+        <ul class="ad-points">
+          <li>🌇 바다로 지는 해</li>
+          <li>🔔 노을종 해넘이</li>
+          <li>✈️ 낮게 나는 비행기</li>
+          <li>🏝 섬과 고깃배</li>
+        </ul>
+        <p class="ad-for">하루 마무리 · 그리운 사람 생각에 딱</p>
+        <p class="ad-live" data-live="west"></p>
+       </div>
+       </div>
+       <div class="bb-dots" id="bb-dots" role="tablist" aria-label="광고판 넘기기">
+         <button type="button" class="bb-dot on" data-i="0">대문</button>
+         <button type="button" class="bb-dot" data-i="1">정동진</button>
+         <button type="button" class="bb-dot" data-i="2">정서진</button>
+       </div>
       </div>
 
       <!-- 2 매표소: 행선지 승차권 (나라·장소가 늘면 여기에 한 장씩 추가) -->
