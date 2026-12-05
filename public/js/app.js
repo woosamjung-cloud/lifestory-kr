@@ -847,7 +847,7 @@ function drawAds() {
 }
 function renderAds() {
   const now = realNow();
-  document.querySelectorAll('.ad-live').forEach((el) => {
+  document.querySelectorAll('.ad-live[data-live]').forEach((el) => {
     const x = destText(el.dataset.live, now);
     el.textContent = x ? `${tOr('ad.today', '오늘')} ${t(`event.${x.kind}`)} ${formatHM(x.ev.time)} · ${x.label} ${x.count}` : '';
   });

@@ -1,5 +1,5 @@
 // 대합실 광고판: 정동진(해돋이)·정서진(해넘이) 매력 어필 그림 (캔버스, 원작 그림)
-// drawAd(canvas, 'east' | 'west') — 크기가 바뀌면 다시 부르면 됨. 움직임 없음 (배터리 절약).
+// drawAd(canvas, 'east' | 'west' | 'gan') — 크기가 바뀌면 다시 부르면 됨. 움직임 없음 (배터리 절약).
 
 const TAU = Math.PI * 2;
 
@@ -13,6 +13,7 @@ export function drawAd(canvas, kind) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (kind === 'east') east(ctx, W, H);
+  else if (kind === 'gan') gan(ctx, W, H);
   else west(ctx, W, H);
 }
 
@@ -278,4 +279,132 @@ function west(ctx, W, H) {
   ctx.lineTo(W * 0.135, hz + H * 0.08);
   ctx.fill();
   ctx.fillRect(W * 0.158, hz + H * 0.045, 1.5, H * 0.025);
+}
+
+// ---------- 간절곶: 새해 첫 해돋이, 바위 해안, 하얀 등대, 커다란 소망 우체통 ----------
+function gan(ctx, W, H) {
+  const rnd = seeded(23);
+  const hz = H * 0.42;
+  sky(ctx, W, hz, [[0, '#14204a'], [0.5, '#4f4a8e'], [0.8, '#e98a7a'], [1, '#ffd9a0']]);
+  for (let i = 0; i < 50; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${(0.2 + rnd() * 0.6) * 0.7})`;
+    ctx.fillRect(rnd() * W, rnd() * hz * 0.4, 1.2, 1.2);
+  }
+  cloud(ctx, W * 0.7, hz * 0.6, W * 0.24, 'rgba(255,180,170,0.4)');
+  cloud(ctx, W * 0.2, hz * 0.75, W * 0.16, 'rgba(255,200,170,0.35)');
+  // 새해 첫 해: 수평선에서 반쯤 솟음
+  const r = Math.min(W, H) * 0.08;
+  const sx = W * 0.36;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, hz);
+  ctx.clip();
+  sun(ctx, sx, hz + r * 0.2, r, '#fff0c4', 'rgba(255,205,140,0.6)');
+  ctx.restore();
+  sea(ctx, W, H, hz, '#33407a', '#0e1534', sx, 'rgba(255,214,150,A)', rnd);
+  // 파도에 부서지는 바위 해안 (오른쪽 곶)
+  const cy = H * 0.6;
+  ctx.fillStyle = '#2a2236';
+  ctx.beginPath();
+  ctx.moveTo(W * 0.48, H);
+  ctx.lineTo(W * 0.5, cy + H * 0.05);
+  ctx.lineTo(W * 0.58, cy - H * 0.01);
+  ctx.lineTo(W * 0.66, cy - H * 0.05);
+  ctx.lineTo(W * 0.8, cy - H * 0.07);
+  ctx.lineTo(W, cy - H * 0.08);
+  ctx.lineTo(W, H);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,190,140,0.25)';
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5, cy + H * 0.05);
+  ctx.lineTo(W * 0.58, cy - H * 0.01);
+  ctx.lineTo(W * 0.66, cy - H * 0.05);
+  ctx.lineTo(W * 0.66, cy - H * 0.035);
+  ctx.lineTo(W * 0.58, cy + H * 0.005);
+  ctx.closePath();
+  ctx.fill();
+  // 앞 바위들과 흰 물보라
+  ctx.fillStyle = '#231c2e';
+  for (const [x, w, h] of [[0.08, 0.14, 0.03], [0.24, 0.1, 0.02], [0.4, 0.12, 0.035]]) {
+    ctx.beginPath();
+    ctx.ellipse(W * x, cy + H * 0.06, W * w / 2, H * h, 0, Math.PI, 0);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,250,240,0.7)';
+  for (let i = 0; i < 40; i++) {
+    const x = W * (0.02 + rnd() * 0.5);
+    const y = cy + H * (0.05 + rnd() * 0.02);
+    ctx.beginPath();
+    ctx.arc(x, y, 0.8 + rnd() * 1.6, 0, TAU);
+    ctx.fill();
+  }
+  // 하얀 등대 (곶 끝)
+  const lx = W * 0.88;
+  const lb = cy - H * 0.075;
+  const lh = H * 0.2;
+  ctx.fillStyle = '#f4efe6';
+  ctx.beginPath();
+  ctx.moveTo(lx - lh * 0.12, lb);
+  ctx.lineTo(lx - lh * 0.08, lb - lh);
+  ctx.lineTo(lx + lh * 0.08, lb - lh);
+  ctx.lineTo(lx + lh * 0.12, lb);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(80,60,90,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(lx + lh * 0.02, lb);
+  ctx.lineTo(lx + lh * 0.02, lb - lh);
+  ctx.lineTo(lx + lh * 0.08, lb - lh);
+  ctx.lineTo(lx + lh * 0.12, lb);
+  ctx.fill();
+  ctx.fillStyle = '#3a2c40';
+  ctx.fillRect(lx - lh * 0.11, lb - lh - lh * 0.03, lh * 0.22, lh * 0.03);
+  ctx.fillStyle = '#ffe9a8';
+  ctx.fillRect(lx - lh * 0.06, lb - lh - lh * 0.13, lh * 0.12, lh * 0.1);
+  ctx.fillStyle = '#3a2c40';
+  ctx.beginPath();
+  ctx.moveTo(lx - lh * 0.09, lb - lh - lh * 0.13);
+  ctx.lineTo(lx, lb - lh - lh * 0.22);
+  ctx.lineTo(lx + lh * 0.09, lb - lh - lh * 0.13);
+  ctx.fill();
+  // 등대 불빛
+  const glow = ctx.createRadialGradient(lx, lb - lh * 1.08, 0, lx, lb - lh * 1.08, lh * 0.4);
+  glow.addColorStop(0, 'rgba(255,240,190,0.7)');
+  glow.addColorStop(1, 'rgba(255,240,190,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(lx - lh * 0.4, lb - lh * 1.5, lh * 0.8, lh * 0.8);
+  // 커다란 빨간 소망 우체통
+  const mx = W * 0.68;
+  const mb = cy - H * 0.05;
+  const mh = H * 0.11;
+  const mw = mh * 0.62;
+  ctx.fillStyle = '#c8323a';
+  ctx.beginPath();
+  ctx.moveTo(mx - mw / 2, mb);
+  ctx.lineTo(mx - mw / 2, mb - mh + mw / 2);
+  ctx.arc(mx, mb - mh + mw / 2, mw / 2, Math.PI, 0);
+  ctx.lineTo(mx + mw / 2, mb);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(mx + mw * 0.15, mb - mh + mw / 2, mw * 0.35, mh - mw / 2);
+  ctx.fillStyle = '#2a1a22';
+  ctx.fillRect(mx - mw * 0.3, mb - mh * 0.68, mw * 0.6, mh * 0.07);
+  ctx.fillStyle = '#ffe6c8';
+  ctx.fillRect(mx - mw * 0.22, mb - mh * 0.45, mw * 0.44, mh * 0.16);
+  // 우체통 옆에서 소원을 넣는 사람 (실루엣)
+  ctx.fillStyle = '#1a1222';
+  const px = mx - mw * 1.1;
+  ctx.beginPath();
+  ctx.arc(px, mb - 17, 3, 0, TAU);
+  ctx.fill();
+  ctx.fillRect(px - 3, mb - 14, 6, 14);
+  // 갈매기
+  ctx.strokeStyle = 'rgba(255,245,230,0.8)';
+  ctx.lineWidth = 1.4;
+  for (const [x, y, s] of [[0.55, 0.22, 6], [0.62, 0.18, 4]]) {
+    ctx.beginPath();
+    ctx.moveTo(W * x - s, H * y);
+    ctx.quadraticCurveTo(W * x - s / 2, H * y - s * 0.6, W * x, H * y);
+    ctx.quadraticCurveTo(W * x + s / 2, H * y - s * 0.6, W * x + s, H * y);
+    ctx.stroke();
+  }
 }

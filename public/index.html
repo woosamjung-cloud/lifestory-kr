@@ -49,7 +49,7 @@
       <!-- 1 대합실: 영화 포스터 (이불 덮은 특급열차 + 꿈의 고래) -->
       <div class="step home-intro billboards" data-step="1">
        <div class="bb-track" id="bb-track" aria-roledescription="carousel" aria-label="대합실 광고판">
-       <div class="bb-slide poster" data-i="0" aria-label="1/3">
+       <div class="bb-slide poster" data-i="0" aria-label="1/4">
         <canvas class="poster-art" id="poster-art" aria-hidden="true"></canvas>
         <p class="poster-kicker">방구석 출발 · 해돋이 도착</p>
         <h1 id="home-title" data-i18n="home.title">이불 밖은 추우니까</h1>
@@ -66,7 +66,7 @@
         <p class="my-days" id="my-days" hidden></p>
        </div>
        <!-- 정동진 광고판: 해돋이 매력 -->
-       <div class="bb-slide ad" data-i="1" data-place="east" aria-label="2/3">
+       <div class="bb-slide ad" data-i="1" data-place="east" aria-label="2/4">
         <canvas class="ad-art" data-kind="east" aria-hidden="true"></canvas>
         <p class="poster-kicker">동해 · 해돋이 상영관</p>
         <h2 class="ad-title">정동진</h2>
@@ -82,7 +82,7 @@
         <p class="ad-live" data-live="east"></p>
        </div>
        <!-- 정서진 광고판: 해넘이 매력 -->
-       <div class="bb-slide ad" data-i="2" data-place="west" aria-label="3/3">
+       <div class="bb-slide ad" data-i="2" data-place="west" aria-label="3/4">
         <canvas class="ad-art" data-kind="west" aria-hidden="true"></canvas>
         <p class="poster-kicker">서해 · 해넘이 상영관</p>
         <h2 class="ad-title">정서진</h2>
@@ -97,11 +97,29 @@
         <p class="ad-for">하루 마무리 · 그리운 사람 생각에 딱</p>
         <p class="ad-live" data-live="west"></p>
        </div>
+       <!-- 간절곶 광고판: 개통 준비 중 (승차권은 개통 후 매표소에서) -->
+       <div class="bb-slide ad soon" data-i="3" data-place="ganjeolgot" aria-label="4/4">
+        <canvas class="ad-art" data-kind="gan" aria-hidden="true"></canvas>
+        <span class="ad-ribbon">🚧 개통 준비 중</span>
+        <p class="poster-kicker">울산 · 동해 · 새해 첫 해돋이</p>
+        <h2 class="ad-title">간절곶</h2>
+        <p class="tagline">새해 첫 해가 일찍 뜨는 동쪽 끝 곶</p>
+        <div class="poster-space"></div>
+        <ul class="ad-points">
+          <li>🌄 새해 첫 해돋이</li>
+          <li>📮 소망 우체통</li>
+          <li>🗼 하얀 등대</li>
+          <li>🌊 바위 파도</li>
+        </ul>
+        <p class="ad-for">새해 소원 · 그리운 이에게 편지에 딱</p>
+        <p class="ad-live">지금은 공사 중 · 개통하면 매표소에서 만나요</p>
+       </div>
        </div>
        <div class="bb-dots" id="bb-dots" role="tablist" aria-label="광고판 넘기기">
          <button type="button" class="bb-dot on" data-i="0">대문</button>
          <button type="button" class="bb-dot" data-i="1">정동진</button>
          <button type="button" class="bb-dot" data-i="2">정서진</button>
+         <button type="button" class="bb-dot" data-i="3">간절곶</button>
        </div>
       </div>
 
