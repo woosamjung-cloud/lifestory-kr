@@ -197,15 +197,19 @@ textarea { resize: none; line-height: 1.5; }
   background: var(--paper-2);
   border-radius: 14px;
   padding: 12px 16px;
-  font-size: 16px;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.01em;
   cursor: pointer;
   min-height: 48px;
   transition: transform 0.1s, filter 0.15s;
 }
 .btn:active { transform: scale(0.97); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary { background: linear-gradient(135deg, #f2662b 0%, #d92d4f 100%); border-color: transparent; color: #fff; text-shadow: 0 1px 2px rgba(120, 30, 20, 0.35); box-shadow: 0 6px 18px rgba(217, 45, 79, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.btn.primary:hover { filter: brightness(1.06) saturate(1.05); }
 .btn.ghost { background: transparent; }
-.btn.big { width: 100%; margin-top: 20px; font-size: 28px; min-height: 56px; font-family: var(--title); }
+.btn.big { width: 100%; margin-top: 20px; font-size: 21px; min-height: 56px; font-family: var(--font); font-weight: 700; letter-spacing: 0.01em; }
 .btn.wide { width: 100%; margin-top: 10px; }
 .btn.tiny { min-height: 32px; padding: 4px 12px; font-size: 13px; border-radius: 999px; }
 .btn:disabled { opacity: 0.6; cursor: default; }
@@ -616,7 +620,7 @@ input, textarea, .code-out { -webkit-user-select: text; user-select: text; }
 .shop-door.items { background: linear-gradient(135deg, #ffe3d6, #f7b4a0); }
 .shop-door:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(120, 70, 30, 0.28), 0 3px 8px rgba(60, 30, 10, 0.14); }
 .door-ico { grid-row: 1 / 4; font-size: 44px; align-self: center; text-align: center; }
-.door-name { font-family: var(--title); font-size: 28px; line-height: 1.15; }
+.door-name { font-family: var(--font); font-weight: 700; font-size: 22px; line-height: 1.2; }
 .door-sub { font-size: 13px; opacity: 0.8; }
 .door-own { font-size: 13.5px; margin-top: 4px; font-weight: 700; }
 .coin-tiers { display: grid; gap: 8px; }
@@ -785,7 +789,7 @@ input, textarea, .code-out { -webkit-user-select: text; user-select: text; }
 /* 영어 손글씨 글꼴: Playwrite US Trad (구글 폰트, OFL 무료·상업적 이용 가능)
    보내주신 Continuous와 비슷한 가는 필기체. 영어 화면에서만 쓰고, 한글은 신영복체로 이어짐 */
 html[lang="en"] { --title: 'Playwrite US Trad', 'ShinYoungbok', 'KotraHandwritingFont', "Nanum Brush Script", serif; }
-html[lang="en"] h2, html[lang="en"] h3, html[lang="en"] .eyebrow, html[lang="en"] .dt-place, html[lang="en"] .booth-title, html[lang="en"] .hud-place, html[lang="en"] .hud-brand, html[lang="en"] .picket blockquote, html[lang="en"] .door-name { font-weight: 250; font-size: 0.82em; line-height: 1.35; }
+html[lang="en"] h2, html[lang="en"] h3, html[lang="en"] .eyebrow, html[lang="en"] .dt-place, html[lang="en"] .booth-title, html[lang="en"] .hud-place, html[lang="en"] .hud-brand, html[lang="en"] .picket blockquote { font-weight: 250; font-size: 0.82em; line-height: 1.35; }
 
 
 /* 탑승 화면 왼쪽 위 사이트 이름 */
@@ -952,7 +956,7 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 @keyframes stepIn { from { opacity: 0; transform: translateX(24px); } }
 @keyframes stepBack { from { opacity: 0; transform: translateX(-24px); } }
 .wz-nav { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 10px; padding-top: 10px; }
-.wz-nav .btn.big { margin: 0; min-height: 54px; font-size: 24px; width: 100%; }
+.wz-nav .btn.big { margin: 0; min-height: 56px; font-size: 21px; width: 100%; }
 .wz-prev { min-height: 54px; padding: 0 16px; }
 .wizard[data-step="1"] .wz-nav { grid-template-columns: 1fr; }
 .wizard[data-step="1"] .wz-prev { display: none; }
