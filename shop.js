@@ -481,12 +481,12 @@ export function loginVerify(token, visitor) {
 }
 
 // ---------- 소셜 로그인 설정 (Render 환경변수에 키를 넣은 곳만 버튼이 보임) ----------
-// 카카오: KAKAO_REST_KEY (+ 선택 KAKAO_SECRET) / 구글: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET / 네이버: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET
+// 카카오: KAKAO_REST_KEY (+ 선택 KAKAO_SECRET, KAKAO_SCOPE) / 구글: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET / 네이버: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET
 // 각 개발자 콘솔에 등록할 콜백 주소: https://(사이트 주소)/auth/kakao/callback (google, naver도 같은 모양)
 export const OAUTH = {
   kakao: {
     ready: () => !!process.env.KAKAO_REST_KEY,
-    authUrl: (redirect, state) => `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: redirect, response_type: 'code', state, scope: 'profile_nickname,account_email' })}`,
+    authUrl: (redirect, state) => `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: redirect, response_type: 'code', state, scope: process.env.KAKAO_SCOPE || 'profile_nickname' })}`, // 이메일은 비즈 앱 심사 후 KAKAO_SCOPE=profile_nickname,account_email
     async profile(code, redirect) {
       const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: process.env.KAKAO_REST_KEY, redirect_uri: redirect, code });
       if (process.env.KAKAO_SECRET) body.set('client_secret', process.env.KAKAO_SECRET);
