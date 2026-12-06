@@ -55,3 +55,12 @@ test('하루 무료 이야기 양을 넘기면 소원 동전 1개로 더 이야�
     else process.env.ANTHROPIC_API_KEY = old;
   }
 });
+
+test('포근이 대답 길이: 손님 말 길이만큼, 길면 문장 단위로 자름', async () => {
+  const { replyLimit, trimToLimit } = await import('../buddy.js');
+  assert.ok(replyLimit('안녕') <= 15);
+  const long = '안녕하세요, 저는 포근이예요. 이불 밖은 추우니까, 여기 같이 앉아서 불멍 하면서 이야기 나눠요. 요즘 어떻게 지내고 계세요?';
+  const out = trimToLimit(long, replyLimit('안녕'));
+  assert.equal(out, '안녕하세요, 저는 포근이예요.');
+  assert.equal(trimToLimit('안녕 :)', replyLimit('안녕')), '안녕 :)');
+});

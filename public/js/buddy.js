@@ -90,7 +90,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
       schedule();
       if (!store.get('buddyHello', false)) {
         store.set('buddyHello', true);
-        setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, `AI 친구 ${name}예요. 옆에 와서 말 걸어 주세요 ☺️`), 3500);
+        setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, `AI 라이프코치 ${name}예요. 옆에 와서 말 걸어 주세요 ☺️`), 3500);
       } else setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, pick(['또 왔네요! 반가워요 ☺️', '오늘도 같이 불멍해요 🔥'])), 9000);
     },
     leave() {
@@ -318,7 +318,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     if (on && state.screen === 'ride') react.arrive();
     else clearTimeout(timer);
     const b = $('menu-buddy');
-    if (b) b.textContent = on ? `🧸 AI 친구 ${name} 쉬게 하기` : `🧸 AI 친구 ${name} 부르기`;
+    if (b) b.textContent = on ? `🧸 AI 코치 ${name} 쉬게 하기` : `🧸 AI 코치 ${name} 부르기`;
   }
   const mb = $('menu-buddy');
   if (mb) {

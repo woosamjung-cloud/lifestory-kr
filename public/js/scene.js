@@ -1121,7 +1121,7 @@ export class Scene {
       if (sl.phase == null) sl.phase = Math.random() * 10000;
       const raining = wet && (p.me ? !!this.selfItems.raincoat : !!(p.flags & 8));
       const standing = sl.walking || (p.me ? this.selfUp : p.up);
-      if (p.buddy) tags.push({ x: sl.x, y: sl.y - sl.s * 1.38, s: sl.s, l: [p.name || '포근이', 'AI 친구'] });
+      if (p.buddy) tags.push({ x: sl.x, y: sl.y - sl.s * 1.38, s: sl.s, l: [p.name || '포근이', 'AI 코치'] });
       else if (!p.me && this.showTags && this.labels.has(p.seat)) tags.push({ x: sl.x, y: sl.y - sl.s * (standing ? 1.85 : 1.38), s: sl.s, l: this.labels.get(p.seat) });
       if (standing) {
         // 걷는 중이거나 서 있는 중 (아래로 쓸면 앉음)
