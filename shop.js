@@ -96,6 +96,8 @@ export const SAYINGS = [
 export function shopMode() {
   const m = (process.env.SHOP_MODE || 'test').toLowerCase();
   if (m === 'live' && !(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY)) return 'test';
+  // 안전장치: 파이어베이스(영구 보관) 없이 실제 결제를 받으면 서버가 다시 켜질 때 산 것이 사라지므로 테스트로만
+  if (m === 'live' && !process.env.FIREBASE_SERVICE_ACCOUNT) return 'test';
   return ['off', 'test', 'live'].includes(m) ? m : 'test';
 }
 
