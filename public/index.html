@@ -26,8 +26,54 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..700&family=Nanum+Brush+Script&family=Playwrite+US+Trad:wght@200..400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="config.js"></script>
+  <!-- 처음 뜰 때 로딩 화면: style.css보다 먼저 보이도록 여기에 바로 적음 -->
+  <style>
+    #splash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+      background: radial-gradient(120% 80% at 50% 20%, #2a3878 0%, #16204a 55%, #0c1230 100%); color: #fdf3e1;
+      font-family: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif; transition: opacity .5s ease, visibility .5s;
+      animation: sp-auto .5s 9s forwards; /* 스크립트가 멈춰도 9초 뒤엔 저절로 사라짐 */ }
+    #splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+    @keyframes sp-auto { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+    #splash .sp-moon { position: absolute; top: 14%; right: 18%; width: 46px; height: 46px; border-radius: 50%; background: #fff4cf; box-shadow: 0 0 40px 10px rgba(255,236,170,.35); }
+    #splash .sp-moon::after { content: ''; position: absolute; left: 13px; top: -5px; width: 46px; height: 46px; border-radius: 50%; background: #1f2b62; }
+    #splash .sp-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; animation: sp-tw 2.4s ease-in-out infinite; }
+    @keyframes sp-tw { 50% { opacity: .2; } }
+    #splash .sp-stage { position: relative; width: min(320px, 82vw); height: 92px; overflow: hidden; }
+    #splash .sp-rail { position: absolute; left: 0; right: 0; bottom: 10px; height: 3px; background: #c9b48a; border-radius: 2px; }
+    #splash .sp-rail::after { content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 4px;
+      background: repeating-linear-gradient(90deg, #5a4a36 0 6px, transparent 6px 16px); animation: sp-ties .5s linear infinite; }
+    @keyframes sp-ties { to { background-position: -16px 0; } }
+    #splash .sp-train { position: absolute; bottom: 14px; left: 50%; display: flex; gap: 4px; transform: translateX(-58%); animation: sp-bob .6s ease-in-out infinite; }
+    @keyframes sp-bob { 50% { transform: translateX(-58%) translateY(-1.5px); } }
+    #splash .sp-car { position: relative; width: 74px; height: 38px; border-radius: 8px 8px 5px 5px; background: linear-gradient(#fbf6ee, #e6dccb 70%, #b9574e 70%, #b9574e 82%, #e6dccb 82%); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+    #splash .sp-car::before { content: ''; position: absolute; left: 8px; right: 8px; top: 8px; height: 11px;
+      background: repeating-linear-gradient(90deg, #ffd98a 0 12px, transparent 12px 17px); border-radius: 2px; box-shadow: 0 0 10px rgba(255,210,120,.6); }
+    #splash .sp-head { width: 92px; border-radius: 8px 46px 6px 5px; }
+    #splash .sp-head::before { right: 22px; }
+    #splash .sp-head::after { content: ''; position: absolute; right: 4px; top: 7px; width: 26px; height: 12px; border-radius: 2px 14px 2px 2px; background: #3b4a82; }
+    #splash .sp-beam { position: absolute; right: -150px; bottom: 6px; width: 150px; height: 26px; background: linear-gradient(90deg, rgba(255,226,150,.85), rgba(255,226,150,0));
+      clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%); }
+    #splash .sp-title { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+    #splash .sp-sub { margin-top: -12px; font-size: 14px; opacity: .78; }
+    #splash .sp-dots i { display: inline-block; width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; background: #f2a65a; animation: sp-dot 1.2s ease-in-out infinite; }
+    #splash .sp-dots i:nth-child(2) { animation-delay: .2s; } #splash .sp-dots i:nth-child(3) { animation-delay: .4s; }
+    @keyframes sp-dot { 0%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-5px); } }
+    @media (prefers-reduced-motion: reduce) { #splash *, #splash *::after { animation: none !important; } }
+  </style>
 </head>
 <body>
+  <div id="splash" role="status" aria-live="polite">
+    <span class="sp-moon" aria-hidden="true"></span>
+    <i class="sp-star" style="top:12%;left:16%" aria-hidden="true"></i><i class="sp-star" style="top:22%;left:38%;animation-delay:.8s" aria-hidden="true"></i>
+    <i class="sp-star" style="top:9%;left:62%;animation-delay:1.4s" aria-hidden="true"></i><i class="sp-star" style="top:30%;left:84%;animation-delay:.4s" aria-hidden="true"></i>
+    <div class="sp-stage" aria-hidden="true">
+      <div class="sp-rail"></div>
+      <div class="sp-train"><span class="sp-car"></span><span class="sp-car"></span><span class="sp-car sp-head"><span class="sp-beam"></span></span></div>
+    </div>
+    <div class="sp-title">이불특급열차</div>
+    <div class="sp-sub">출발 준비 중이에요</div>
+    <div class="sp-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  </div>
   <canvas id="scene" aria-hidden="true"></canvas>
   <p id="sr-status" class="sr-only" aria-live="polite"></p>
 

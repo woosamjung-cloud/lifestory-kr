@@ -870,18 +870,14 @@ bbTrack.addEventListener('scroll', () => {
 document.querySelectorAll('.bb-dot').forEach((d) => d.addEventListener('click', () => bbGo(Number(d.dataset.i))));
 window.addEventListener('resize', () => { if (ads) ads.resize(); });
 // 대문 제목이 칸보다 넓으면 글자를 줄여 한 줄에 다 보이게 (앱 안 브라우저에서 손글씨 글꼴이 늦게 오거나 다른 글꼴로 보일 때 잘림 방지)
+// 제목 맞춤은 fitHomeTitle 하나로 (예전처럼 24px에서 멈추면 영어 제목이 잘림)
 function fitTitle() {
-  const h = $('home-title');
-  if (!h || !h.clientWidth) return;
-  h.style.fontSize = '';
-  let size = parseFloat(getComputedStyle(h).fontSize);
-  for (let i = 0; i < 20 && h.scrollWidth > h.clientWidth + 1 && size > 24; i++) {
-    size -= 2;
-    h.style.fontSize = `${size}px`;
-  }
+  fitHomeTitle();
 }
 window.addEventListener('resize', fitTitle);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+// 손글씨 글꼴이 늦게 도착해도 다시 맞춤
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => fitTitle());
 setTimeout(fitTitle, 1500);
 document.addEventListener('visibilitychange', () => posterOn());
 goStep(1);
@@ -2862,3 +2858,23 @@ document.querySelectorAll('.lang-btn').forEach((b) =>
 );
 refreshLang();
 startAutoTranslate();
+
+// 처음 뜰 때 로딩 화면: 글꼴·그림이 준비되면 (최소 0.8초, 최대 5초) 부드럽게 사라짐
+(function hideSplash() {
+  const sp = document.getElementById('splash');
+  if (!sp) return;
+  const t0 = performance.now();
+  let gone = false;
+  const done = () => {
+    if (gone) return;
+    gone = true;
+    setTimeout(() => {
+      sp.classList.add('done');
+      setTimeout(() => sp.remove(), 600);
+    }, Math.max(0, 800 - (performance.now() - t0)));
+  };
+  const loaded = new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true })));
+  const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  Promise.all([loaded, fonts]).then(done, done);
+  setTimeout(done, 5000);
+})();

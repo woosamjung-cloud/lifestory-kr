@@ -8,6 +8,7 @@ const TEXT = {
   '이불 밖은 추우니까': 'Too Cold to Leave the Blanket',
   '이불특급열차 출발합니데이!': 'All aboard the Blanket Express!',
   '이불특급열차 출발합니데이~': 'All aboard the Blanket Express!',
+  '출발 준비 중이에요': 'Getting ready to depart',
   // 대합실 광고판
   '간절곶': 'Ganjeolgot',
   '🚧 개통 준비 중': '🚧 Opening soon',
