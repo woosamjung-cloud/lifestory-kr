@@ -1433,7 +1433,7 @@ function setWallet(w) {
   $('wish-coins').textContent = myWallet.coins;
   $('shop-coins').textContent = myWallet.coins;
   $('login-who').hidden = !myWallet.email;
-  if (myWallet.email) $('login-who').textContent = `👤 ${myWallet.email} 로 로그인됨`;
+  if (myWallet.email) $('login-who').textContent = `👤 ${myWallet.email} · 로그인됨`;
   const hh = myWallet.hearts;
   const hp = $('hud-hearts');
   if (hh) {
@@ -1681,14 +1681,14 @@ async function finishLogin(token, res) {
   if (!r.ok) throw new Error(r.body.error || '로그인 실패');
   if (r.body.visitor !== net.visitor) net.adoptVisitor(r.body.visitor);
   setWallet(r.body.wallet);
-  // 소셜 계정의 별명을 받아옴 (내가 정해 둔 별명이 없을 때만)
-  if (r.body.nick && !state.profile.name) {
+  // 소셜 계정의 프로필 이름을 내 별명으로 씀 (나중에 바꿀 수 있음)
+  if (r.body.nick) {
     state.profile.name = r.body.nick.slice(0, 10);
     store.set('name', state.profile.name);
     $('nick').value = state.profile.name;
     net.nick(state.profile.name);
   }
-  toast(`✅ 로그인했어요 · ${r.body.email}`);
+  toast(r.body.nick ? `✅ ${r.body.nick}님, 로그인했어요` : `✅ 로그인했어요 · ${r.body.email}`);
   return r.body;
 }
 $('login-cancel').addEventListener('click', () => $('logindlg').close());

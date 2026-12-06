@@ -173,7 +173,7 @@ export function wallet(visitor) {
     items,
     hasCode: !!(a && a.code),
     hearts: { received: a ? a.heartsIn || 0 : 0, given: a ? a.heartsOut || 0 : 0 },
-    email: a && a.email ? maskEmail(a.email) : null, // 로그인한 이메일 (가려서)
+    email: a && a.email ? whoText(a) : null, // 로그인한 계정 (이메일은 가려서, 소셜은 프로필 이름으로)
   };
 }
 
@@ -399,7 +399,14 @@ export async function confirmOrder({ orderId, paymentKey, amount }) {
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 const LOGIN_TTL = 15 * 60 * 1000;
 const lastMail = new Map(); // email → 마지막 발송 시각 (1분에 한 번)
+const PROVIDER_NAME = { kakao: '카카오 계정', naver: '네이버 계정', google: '구글 계정' };
+// 이메일 없는 소셜 계정은 프로필 이름으로 보여 줌 (예: 우삼 (카카오 계정))
+function whoText(a) {
+  const shown = maskEmail(a.email);
+  return !String(a.email).includes('@') && a.nick ? `${a.nick} (${shown})` : shown;
+}
 function maskEmail(e) {
+  if (!String(e).includes('@')) return PROVIDER_NAME[String(e).split(':')[0]] || '소셜 계정'; // 이메일 없는 소셜 로그인 (예: kakao:번호)
   const [id, dom] = e.split('@');
   return `${id.slice(0, 2)}${'*'.repeat(Math.max(1, Math.min(4, id.length - 2)))}@${dom}`;
 }
@@ -477,7 +484,7 @@ export function loginVerify(token, visitor) {
   saveShop(true);
   const shown = t.realEmail || t.email;
   if (t.nick) account(u.visitor).nick = t.nick;
-  return { visitor: u.visitor, email: shown.includes('@') ? maskEmail(shown) : shown.split(':')[0], nick: t.nick || account(u.visitor).nick || '', wallet: wallet(u.visitor) };
+  return { visitor: u.visitor, email: maskEmail(shown), nick: t.nick || account(u.visitor).nick || '', wallet: wallet(u.visitor) };
 }
 
 // ---------- 소셜 로그인 설정 (Render 환경변수에 키를 넣은 곳만 버튼이 보임) ----------
