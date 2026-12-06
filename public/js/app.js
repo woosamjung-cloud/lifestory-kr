@@ -1632,13 +1632,24 @@ function openLogin(next) {
     b.textContent = SOCIAL.google[1];
     b.addEventListener('click', (e) => {
       e.preventDefault();
+      // 앱 안 브라우저(카카오톡·네이버·인스타 등)는 구글이 로그인을 막음 → 사파리·크롬에서 열도록 안내
+      if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent)) {
+        $('login-msg').hidden = false;
+        $('login-msg').textContent = '앱 안 브라우저에서는 구글 로그인이 막혀요. 오른쪽 위 메뉴에서 "사파리(다른 브라우저)로 열기"를 눌러 주세요. 카카오 로그인은 여기서도 돼요';
+        return;
+      }
       googleLogin(fb)
         .then(firebaseLogin)
         .then(loginDone)
         .catch((err) => {
           if (err && /popup-closed|cancelled-popup/.test(err.code || '')) return;
           $('login-msg').hidden = false;
-          $('login-msg').textContent = '구글 로그인을 하지 못했어요. 다시 시도해 주세요';
+          const code = String((err && err.code) || '').replace('auth/', '');
+          $('login-msg').textContent = /operation-not-allowed/.test(code)
+            ? '구글 로그인이 아직 켜져 있지 않아요 (관리자 설정 필요)'
+            : /unauthorized-domain/.test(code)
+              ? '이 주소에서는 구글 로그인이 허용되지 않았어요 (관리자 설정 필요)'
+              : `구글 로그인을 하지 못했어요. 사파리나 크롬에서 다시 시도해 주세요${code ? ` · ${code}` : ''}`;
         });
     });
     // 순서: 카카오(국내 1순위) → 구글 → 네이버
