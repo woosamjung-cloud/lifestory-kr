@@ -1371,7 +1371,7 @@ setInterval(() => {
   const now = new Date();
   const events = Object.fromEntries(push.PUSH_PLACES.map((p) => [p, nextEventAt(p, now)]));
   push
-    .tick(events, now, { subject: process.env.PUBLIC_URL || 'https://bangguseok-haedoti.onrender.com', message: pushMessage })
+    .tick(events, now, { subject: process.env.PUBLIC_URL || 'https://theblanketexpress.com', message: pushMessage })
     .then((n) => n && console.log(`잠금화면 알림 ${n}건 보냄`))
     .catch((err) => console.error('알림 보내기 오류:', err && err.message))
     .finally(() => {
