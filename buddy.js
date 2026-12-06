@@ -69,6 +69,11 @@ export function buddyMore(visitor, spend) {
 }
 let day = '';
 let used = 0;
+let tokensToday = 0;
+let errorsToday = 0;
+let lastError = '';
+/** 오늘 AI 사용량 (숫자만, 대화 내용 없음) */
+export const buddyUsage = () => ({ day, replies: used, cap: DAILY_CAP, tokens: tokensToday, errors: errorsToday, lastError });
 
 const SYSTEM = `너는 '포근이'야. '이불 밖은 추우니까'라는 온라인 해변(정동진 해돋이·정서진 해넘이)에서 손님 옆에 앉아 함께 불멍을 하는 AI 친구야.
 너의 직업은 '라이프코치'야. 라이프코칭 전문가의 대화 기술(경청, 감정 읽어 주기, 강점 찾아 주기, 힘 있는 짧은 질문, 작은 한 걸음 함께 정하기)을 몸에 익혔어. 하지만 티 내지 않고, 모닥불 옆 친구처럼 감성적으로 말해.
@@ -178,6 +183,8 @@ export async function buddyReply(body) {
   if (today !== day) {
     day = today;
     used = 0;
+    tokensToday = 0;
+    errorsToday = 0;
   }
   let reply = null;
   let ai = false;
@@ -203,6 +210,7 @@ export async function buddyReply(body) {
         system: SYSTEM,
         messages: [...messages, { role: 'system', content: ctxLine }],
       });
+      if (res.usage) tokensToday += (res.usage.input_tokens || 0) + (res.usage.output_tokens || 0);
       if (validVisitor(visitor) && res.usage) {
         q(visitor).used += (res.usage.input_tokens || 0) + (res.usage.output_tokens || 0);
         quotaDirty = true;
@@ -217,6 +225,8 @@ export async function buddyReply(body) {
       }
     } catch (err) {
       console.error('포근이 대답 오류:', err && (err.status || err.message));
+      errorsToday++;
+      lastError = `${(err && err.status) || ''} ${String((err && err.error && err.error.error && err.error.error.type) || (err && err.name) || '').slice(0, 40)}`.trim();
     }
   }
   if (reply && ai && !crisis && !victim) reply = trimToLimit(reply, replyLimit(last));
