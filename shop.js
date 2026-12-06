@@ -429,9 +429,17 @@ export async function cookieConfirm(orderNo, tid) {
   return { ok: true, visitor: o.visitor };
 }
 // 쿠키페이 관리자 화면에서 취소하면 오는 취소 통지: 주문을 취소로 표시하고, 남아 있는 만큼 동전을 회수 (기록용)
+/** 퍼멘 결제 허브가 결제창을 열 때 물어보는 주문 정보 (금액·상품명은 이 서버 기록 그대로, 손님 정보는 주지 않음) */
+export function cookieOrderInfo(orderNo) {
+  const o = db.orders[String(orderNo || '')];
+  if (!o || o.currency !== 'KRW' || o.status !== 'ready' || Date.now() - o.created > DAY) return null;
+  return { orderNo: String(orderNo), amount: o.amount, productName: `이불특급열차 ${PRODUCTS[o.product]?.name || ''}`.trim(), productCode: o.product };
+}
+
 export function cookieCancelled(orderNo, tid) {
   const o = db.orders[String(orderNo || '')];
-  if (!o || o.status !== 'done' || (o.tid && tid && o.tid !== String(tid))) return { ok: false };
+  // 취소 통지는 결제 때 받은 TID까지 같아야만 반영 (가짜 취소 요청 막기)
+  if (!o || o.status !== 'done' || !o.tid || !tid || o.tid !== String(tid)) return { ok: false };
   o.status = 'cancelled';
   o.cancelledAt = Date.now();
   const coins = PRODUCTS[o.product]?.grants?.coins || 0;

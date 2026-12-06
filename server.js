@@ -956,6 +956,11 @@ async function handleShop(req, res, url) {
     const visitor = url.searchParams.get('visitor');
     return json(res, 200, { ...shop.shopPublicInfo(), firebase: webConfig(), wallet: shop.wallet(visitor) });
   }
+  if (req.method === 'GET' && route === '/cookiepay/order') {
+    // 퍼멘 결제 허브용: 대기 중인 주문의 금액·상품명 (손님 정보 없음)
+    const info = shop.cookieOrderInfo(url.searchParams.get('no'));
+    return json(res, info ? 200 : 404, info || { error: '없는 주문' });
+  }
   if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
   if (route === '/cookiepay/return') return cookiepayReturn(req, res);
   if (route === '/cookiepay/noti') return cookiepayNoti(req, res);

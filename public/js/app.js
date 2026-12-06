@@ -1864,6 +1864,12 @@ async function buy(product, btn) {
     if (shopInfo.mode === 'live' && shopInfo.cookiepay) {
       // 쿠키페이 결제창: 결제가 끝나면 서버(/api/shop/cookiepay/return)가 실제 결제 금액을 확인한 뒤 이 화면으로 돌려보냄
       const cp = shopInfo.cookiepay;
+      if (cp.hub) {
+        // 석세스아카 결제 허브(퍼스널멘토 사이트)에서 결제 → 결과는 허브가 이 서버로 돌려보냄
+        saveReturn('pay');
+        location.href = `${cp.hub}?svc=blanket&orderno=${encodeURIComponent(order.orderId)}`;
+        return;
+      }
       await loadScript('https://code.jquery.com/jquery-1.12.4.min.js');
       await loadScript(`${cp.base}/js/cookiepayments-1.1.4.js`);
       window.cookiepayments.init({ api_id: cp.apiId });

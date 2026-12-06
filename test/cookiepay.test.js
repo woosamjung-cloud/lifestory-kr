@@ -53,7 +53,20 @@ test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르�
     // 모든 호출에 User-Agent (없으면 406)
     assert.ok(calls.every((c) => c.headers['User-Agent']));
     assert.ok(calls.some((c) => c.url.startsWith('https://sandbox.cookiepayments.com/api/paycert') && c.headers.TOKEN === 'tok'));
-    // 취소 통지: 취소로 표시하고 동전 회수
+    // 결제 허브: 주문 정보는 대기 중일 때만, 손님 정보 없이
+    const o3 = shop.createOrder(v, product);
+    const info = shop.cookieOrderInfo(o3.orderId);
+    assert.equal(info.amount, o3.amount);
+    assert.ok(!JSON.stringify(info).includes(v), '손님 기기 정보는 주지 않음');
+    assert.equal(shop.cookieOrderInfo(o2.orderId), null, '끝난 주문은 안 알려 줌');
+    process.env.COOKIEPAY_HUB_URL = 'https://type.pmentor.co.kr/pay/hub.php';
+    assert.deepEqual(shop.shopPublicInfo().cookiepay, { hub: 'https://type.pmentor.co.kr/pay/hub.php' });
+    process.env.COOKIEPAY_HUB_URL = 'javascript:alert(1)';
+    assert.ok(shop.shopPublicInfo().cookiepay.apiId, '이상한 허브 주소는 무시');
+    delete process.env.COOKIEPAY_HUB_URL;
+    // 취소 통지: TID가 없거나 다르면 무시, 같으면 취소로 표시하고 동전 회수
+    assert.equal(shop.cookieCancelled(o2.orderId).ok, false);
+    assert.equal(shop.cookieCancelled(o2.orderId, 'other').ok, false);
     assert.ok(shop.cookieCancelled(o2.orderId, `${o2.orderId}:T2`).ok);
     assert.equal(shop.wallet(v).coins, before);
   } finally {

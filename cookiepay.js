@@ -13,8 +13,9 @@
 //
 // 주의 (퍼스널멘토 개발팀장 조언): User-Agent가 없으면 406, 라이브 키를 샌드박스 주소에 쓰면 E003.
 // 가맹 계정: 대표님 결정(2026-12-07)으로 같은 사업자(석세스아카)의 퍼스널멘토 쿠키페이 계정을 함께 씀.
-//  → 결제 완료 통지(노티)는 계정당 하나라 퍼멘 서버로 감. 그래서 이 사이트는 노티 없이
-//    RETURNURL + 결제검증(/api/paycert)만으로 지급함. 결제에는 ETC1='blanket' 표시를 붙여 구분.
+//  → 결제 완료 통지(노티)는 계정당 하나라 퍼멘 서버로 감. 퍼멘이 hd… 주문 통지를 /api/shop/cookiepay/noti 로
+//    넘겨 주면 그것도 결제검증을 거쳐 지급, 안 넘겨 줘도 RETURNURL + 결제검증(/api/paycert)으로 지급.
+//    결제에는 ETC1='blanket' 표시를 붙여 구분. 2026-12-07부터는 아래 결제 허브(퍼멘 사이트)를 거쳐 결제.
 
 const UA = 'BlanketExpress/1.0 (+https://theblanketexpress.com)';
 
@@ -27,8 +28,17 @@ const cpKey = () => (cpSandbox() ? process.env.COOKIEPAY_SANDBOX_SECRET : proces
 // 통지 문제가 해결됐다고 대표님이 확인하고 COOKIEPAY_NOTI_OK=yes 를 넣기 전에는 쿠키페이 결제를 켜지 않음.
 export const cpNotiOk = () => String(process.env.COOKIEPAY_NOTI_OK || '').toLowerCase() === 'yes';
 export const cpReady = () => !!(cpId() && cpKey()) && cpNotiOk();
+// 결제 허브 (대표님 결정 2026-12-07): 석세스아카 서비스는 모두 쿠키페이에 등록된 퍼스널멘토 사이트에서 결제창을 열고
+// 결과를 각 서비스로 나눠 보냄. COOKIEPAY_HUB_URL(https 주소)이 있으면 손님을 그 주소로 보냄:
+//   {허브}?svc=blanket&orderno=주문번호
+// 허브는 금액·상품명을 주소에서 받지 않고 이 서버의 /api/shop/cookiepay/order?no= 로 물어봄.
+// 결과(RETURNURL)·통지 전달 주소도 허브 쪽 목록에 고정 (주소로 받지 않음 → 엉뚱한 곳으로 보내기 방지).
+export const cpHub = () => {
+  const u = String(process.env.COOKIEPAY_HUB_URL || '').trim();
+  return /^https:\/\/[\w.-]+(\/[\w\-./]*)?$/.test(u) ? u : '';
+};
 /** 화면에 알려 줄 값 (연동 ID는 결제창 스크립트에 원래 들어가는 공개 값, 연동키는 절대 보내지 않음) */
-export const cpPublic = () => (cpReady() ? { apiId: cpId(), base: cpBase(), sandbox: cpSandbox() } : null);
+export const cpPublic = () => (cpReady() ? (cpHub() ? { hub: cpHub() } : { apiId: cpId(), base: cpBase(), sandbox: cpSandbox() }) : null);
 export const cpApiId = () => cpId();
 
 async function call(path, body, headers = {}) {
