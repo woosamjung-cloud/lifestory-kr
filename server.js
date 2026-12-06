@@ -750,16 +750,11 @@ function handle(c, msg) {
       return;
     }
     case 'heart': {
-      // 하트 선물: 가까이(모닥불 불빛 안) 와서 서로 한마디라도 건넨 사람에게만
+      // 하트 선물: 같은 칸에 있는 사람을 누르면 거리와 상관없이 바로 (대화는 가까이 앉아야 가능)
       // (1.5초에 하나, 같은 사람에게는 10초에 하나)
       const to = Number(msg.seat);
       const room = rooms[c.room];
       if (c.seat == null || !Number.isInteger(to) || to === c.seat || !room || !room.seats[to]) return;
-      const talked = room.talks && room.talks.get(pairKey(c.visitor, room.seats[to].visitor));
-      if (!talked || now - talked > TALK_MS) {
-        send(c.ws, { t: 'need', item: 'talk' });
-        return;
-      }
       if (now - (c.lastHeart || 0) < 1500) return;
       c.heartTo = c.heartTo || {};
       if (now - (c.heartTo[to] || 0) < 10000) return;

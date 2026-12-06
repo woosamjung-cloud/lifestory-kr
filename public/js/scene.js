@@ -1210,6 +1210,9 @@ export class Scene {
       this.drawTag(ctx, g.x, y, g.s, g.l[0], g.l[1]);
     }
 
+    // 가까이 앉은 사람: 노란 불 + 💬 말풍선 (누르면 대화)
+    this.drawTalkChips(ctx, nowMs, placed);
+
     // 내 이름표 (이름표를 켜면 친구 이름도 한 줄에, 조금 작게)
     if (this.self && !this.selfStanding) {
       const sl = this.mySlot;
@@ -2245,15 +2248,78 @@ export class Scene {
   }
 
   personAt(x, y) {
+    // 손가락으로 누르기 쉽게 넉넉히 (빗나가서 그쪽으로 걸어가 버리지 않게)
     let best = null;
     for (const p of this.people) {
       const sl = this.slotForSeat(p.seat);
       if (!sl) continue;
-      const cy = sl.y - sl.s * 0.5;
-      const d = Math.hypot(x - sl.x, (y - cy) * 0.8);
-      if (d < Math.max(24, sl.s * 0.6) && (!best || d < best.d)) best = { d, seat: p.seat, slot: sl };
+      const cy = sl.y - sl.s * 0.55;
+      const d = Math.hypot(x - sl.x, (y - cy) * 0.75);
+      if (d < Math.max(34, sl.s * 0.85) && (!best || d < best.d)) best = { d, seat: p.seat, slot: sl };
     }
     return best;
+  }
+
+  // 대화할 수 있는 사람: 내가 앉아 있고, 상대도 앉아서 불빛 거리 안에 있을 때
+  talkable() {
+    if (!this.self || this.selfStanding || this.selfUp || !this.mySlot) return [];
+    const out = [];
+    for (const p of this.people) {
+      if (p.up) continue;
+      const sl = this.slotForSeat(p.seat);
+      if (sl && !sl.walking && this.isNear(sl)) out.push({ seat: p.seat, slot: sl });
+    }
+    return out;
+  }
+
+  drawTalkChips(ctx, now, placed) {
+    const list = this.talkable();
+    const fresh = new Set(list.map((t) => t.seat));
+    // 새로 가까워진 사람이 생기면 알림 (한 번)
+    if (this.onTalkable) for (const k of fresh) if (!this._talkSeen || !this._talkSeen.has(k)) this.onTalkable(k);
+    this._talkSeen = fresh;
+    this.talkChips = [];
+    for (const { seat, slot: sl } of list) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 420 + seat);
+      // 발밑 노란 불
+      ctx.save();
+      const g = ctx.createRadialGradient(sl.x, sl.y, 0, sl.x, sl.y, sl.s * 0.9);
+      g.addColorStop(0, `rgba(255,216,90,${0.32 + 0.18 * pulse})`);
+      g.addColorStop(1, 'rgba(255,216,90,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(sl.x, sl.y, sl.s * 0.9, sl.s * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 머리 위 💬 말풍선 (이름표와 겹치면 더 위로)
+      const r = Math.max(13, sl.s * 0.2);
+      let cy = sl.y - sl.s * 1.38 - r - 10;
+      const box = (yy) => ({ x: sl.x - r, y: yy - r, w: r * 2, h: r * 2 });
+      for (let k = 0; k < 3 && placed.some((q) => { const b = box(cy); return b.x < q.x + q.w && b.x + b.w > q.x && b.y < q.y + q.h && b.y + b.h > q.y; }); k++) cy -= r + 4;
+      cy += Math.sin(now / 500 + seat) * 2;
+      ctx.shadowColor = `rgba(255,200,60,${0.5 + 0.4 * pulse})`;
+      ctx.shadowBlur = 10 + 8 * pulse;
+      ctx.fillStyle = '#ffd84a';
+      ctx.beginPath();
+      ctx.arc(sl.x, cy, r, 0, Math.PI * 2);
+      ctx.moveTo(sl.x - r * 0.35, cy + r * 0.8);
+      ctx.lineTo(sl.x, cy + r * 1.45);
+      ctx.lineTo(sl.x + r * 0.35, cy + r * 0.8);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#5a3a10';
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.arc(sl.x + i * r * 0.42, cy, r * 0.13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      this.talkChips.push({ seat, slot: sl, x: sl.x, y: cy, r });
+    }
+  }
+
+  talkChipAt(x, y) {
+    for (const c of this.talkChips || []) if (Math.hypot(x - c.x, y - c.y) < Math.max(28, c.r * 1.8)) return c;
+    return null;
   }
 
   // 사람과 사람이 만나는 거리 (모닥불 불빛이 닿는 반경 정도): 나와 상대 사이

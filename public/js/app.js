@@ -2133,12 +2133,17 @@ canvasEl.addEventListener('pointerup', (e) => {
   const wx = scene.toWorldX(e.clientX); // 넓은 해변 위의 위치
   if (dist < 14) {
     // 짧게 누름
+    // 가까이 앉은 사람 머리 위 노란 💬 → 대화 (한마디·수다톡)
+    const chip = scene.talkChipAt(wx, e.clientY);
+    if (chip) return openPersonMenu(chip, e.clientX, e.clientY);
+    // 다른 사람을 누르면 하트 (거리와 상관없이, 그쪽으로 걸어가지 않음)
+    // 몸을 정확히 누르면 옆 화로보다 사람이 먼저
+    const who = scene.personAt(wx, e.clientY);
+    if (who && who.d < Math.max(26, who.slot.s * 0.55)) return tapHeart(who);
     if (scene.nearFire(wx, e.clientY)) return addWood();
     // AI 친구 포근이를 누르면 이야기
     if (buddy && scene.buddyAt(wx, e.clientY)) return buddy.open();
-    // 다른 사람을 누르면 한마디·하트
-    const who = scene.personAt(wx, e.clientY);
-    if (who) return openPersonMenu(who, e.clientX, e.clientY);
+    if (who) return tapHeart(who);
     const pos = scene.screenToPos(wx, e.clientY);
     if (!pos) return;
     if (scene.selfStanding) return toast('자리에 앉은 뒤에 움직일 수 있어요');
@@ -2189,10 +2194,22 @@ canvasEl.addEventListener('pointerup', (e) => {
 canvasEl.addEventListener('pointercancel', () => (pdown = null));
 
 let lastHeartAt = 0;
-// ---------- 가까이 온 사람: 한마디 건네기 → 하트 ----------
+// ---------- 다른 사람: 누르면 하트, 옆에 앉으면 노란 💬 로 대화 ----------
+function tapHeart(who) {
+  if (state.netStatus !== 'online' || state.seat == null) return toast('자리에 앉은 뒤에 하트를 보낼 수 있어요');
+  if (!store.get('heartHint', false)) {
+    store.set('heartHint', true);
+    toast('❤️ 하트를 건넸어요. 옆에 가서 앉으면 노란 💬 불이 켜지고 이야기할 수 있어요');
+  }
+  sendHeart(who);
+}
+// 처음 누군가 옆에 앉게 되면 한 번 알려 줌
+scene.onTalkable = () => {
+  if (store.get('talkHint', false)) return;
+  store.set('talkHint', true);
+  toast('💬 옆 사람 머리 위 노란 말풍선을 누르면 이야기할 수 있어요');
+};
 const talked = new Map(); // 자리 번호 → 한마디를 주고받은 시각
-const TALK_MS = 30 * 60 * 1000;
-const hasTalked = (seat) => Date.now() - (talked.get(seat) || 0) < TALK_MS;
 function closePersonMenu() {
   $('person-menu').hidden = true;
 }
@@ -2200,13 +2217,13 @@ function openPersonMenu(who, x, y) {
   if (state.netStatus !== 'online' || state.seat == null) return toast('자리에 앉은 뒤에 할 수 있어요');
   if (!scene.isNear(who.slot)) {
     scene.showReach();
-    return toast('👣 조금 더 가까이 다가가야 마음을 건넬 수 있어요');
+    return toast('👣 옆에 가서 앉으면 이야기할 수 있어요');
   }
   const box = $('person-menu');
   box.innerHTML = '';
   const title = document.createElement('div');
   title.className = 'pm-title pm-nick';
-  title.textContent = '가까이 있는 사람';
+  title.textContent = '옆에 앉은 사람';
   title.dataset.seat = who.seat;
   net.who(who.seat); // 그 사람 별명을 받아서 맨 위에
   const say = document.createElement('button');
@@ -2224,10 +2241,9 @@ function openPersonMenu(who, x, y) {
     });
   });
   const heart = document.createElement('button');
-  heart.className = 'pm-heart' + (hasTalked(who.seat) ? '' : ' locked');
-  heart.textContent = hasTalked(who.seat) ? '❤️ 하트 건네기' : '❤️ 하트 (먼저 한마디 건네 보세요)';
+  heart.className = 'pm-heart';
+  heart.textContent = '❤️ 하트 건네기';
   heart.addEventListener('click', () => {
-    if (!hasTalked(who.seat)) return toast('💬 먼저 한마디 건네 보세요. 이야기를 나눈 사이에만 하트를 줄 수 있어요');
     closePersonMenu();
     sendHeart(who);
   });
@@ -2239,7 +2255,7 @@ function openPersonMenu(who, x, y) {
     closePersonMenu();
     askTalk(who);
   });
-  box.append(title, say, heart, chat);
+  box.append(title, say, chat, heart);
   box.hidden = false;
   const w = box.offsetWidth;
   const h = box.offsetHeight;
