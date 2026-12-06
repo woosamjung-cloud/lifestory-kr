@@ -829,7 +829,10 @@ $('wz-quick').addEventListener('click', () => {
 var poster = startPoster($('poster-art')); // var: show()가 먼저 불려도 안전
 function posterOn() {
   if (!poster) return;
-  if (wzStep === 1 && bbIndex === 0 && state.screen === 'home' && !document.hidden) poster.play();
+  if (wzStep === 1 && bbIndex === 0 && state.screen === 'home' && !document.hidden) {
+    poster.play();
+    if (typeof fitTitle === 'function') requestAnimationFrame(fitTitle);
+  }
   else poster.pause();
   drawAds();
 }
@@ -866,6 +869,20 @@ bbTrack.addEventListener('scroll', () => {
 }, { passive: true });
 document.querySelectorAll('.bb-dot').forEach((d) => d.addEventListener('click', () => bbGo(Number(d.dataset.i))));
 window.addEventListener('resize', () => { if (ads) ads.resize(); });
+// 대문 제목이 칸보다 넓으면 글자를 줄여 한 줄에 다 보이게 (앱 안 브라우저에서 손글씨 글꼴이 늦게 오거나 다른 글꼴로 보일 때 잘림 방지)
+function fitTitle() {
+  const h = $('home-title');
+  if (!h || !h.clientWidth) return;
+  h.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(h).fontSize);
+  for (let i = 0; i < 20 && h.scrollWidth > h.clientWidth + 1 && size > 24; i++) {
+    size -= 2;
+    h.style.fontSize = `${size}px`;
+  }
+}
+window.addEventListener('resize', fitTitle);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+setTimeout(fitTitle, 1500);
 document.addEventListener('visibilitychange', () => posterOn());
 goStep(1);
 
@@ -1726,7 +1743,9 @@ $('login-form').addEventListener('submit', async (e) => {
   }
 });
 if (params.get('loginerr')) {
-  toast('로그인하지 못했어요. 다시 시도해 주세요');
+  const why = String(params.get('loginerr'));
+  const hint = /state/.test(why) ? ' (시간이 지났거나 서버가 다시 켜졌어요)' : /KOE010|invalid_client/.test(why) ? ' (카카오 Client Secret 설정 필요)' : /access_denied/.test(why) ? ' (동의를 취소했어요)' : '';
+  toast(`로그인하지 못했어요. 다시 시도해 주세요${hint}${why.length > 1 ? ` · ${why.slice(0, 40)}` : ''}`);
   history.replaceState(null, '', location.pathname);
 }
 // 메일의 로그인 링크로 들어왔을 때
@@ -2652,7 +2671,7 @@ document.querySelectorAll('dialog.modal').forEach((dlg) =>
 );
 
 // ---------- 알림 ----------
-let toastTimer = null;
+var toastTimer = null; // var: 맨 위 코드(로그인 실패 안내 등)에서 먼저 불려도 안전
 // 안내 말풍선: ✕나 말풍선을 누르면 바로 닫힘
 $('toast').addEventListener('click', () => {
   clearTimeout(toastTimer);

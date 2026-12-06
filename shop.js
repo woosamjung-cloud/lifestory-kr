@@ -491,7 +491,7 @@ export const OAUTH = {
       const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: process.env.KAKAO_REST_KEY, redirect_uri: redirect, code });
       if (process.env.KAKAO_SECRET) body.set('client_secret', process.env.KAKAO_SECRET);
       const tk = await (await fetch('https://kauth.kakao.com/oauth/token', { method: 'POST', body, signal: AbortSignal.timeout(15000) })).json();
-      if (!tk.access_token) throw new Error('kakao token');
+      if (!tk.access_token) throw new Error(`token:${tk.error_code || tk.error || 'none'}`); // 예: KOE010 = Client Secret 필요
       const me = await (await fetch('https://kapi.kakao.com/v2/user/me', { headers: { Authorization: `Bearer ${tk.access_token}` }, signal: AbortSignal.timeout(15000) })).json();
       const acc = me.kakao_account || {};
       return { key: acc.email || `kakao:${me.id}`, email: acc.email || null, nick: (acc.profile && acc.profile.nickname) || (me.properties && me.properties.nickname) || '' };
@@ -535,7 +535,8 @@ export function oauthStart(provider, visitor, origin) {
 export async function oauthCallback(provider, code, state, origin) {
   const st = oauthStates.get(String(state || ''));
   oauthStates.delete(String(state || ''));
-  if (!st || st.provider !== provider || st.exp < Date.now() || !code) return null;
+  if (!code) throw new Error('nocode');
+  if (!st || st.provider !== provider || st.exp < Date.now()) throw new Error('state'); // 서버가 그 사이 다시 켜졌거나 10분이 지남
   const prof = await OAUTH[provider].profile(String(code), `${origin}/auth/${provider}/callback`, state);
   return socialToken({ ...prof, nick: String(prof.nick || '').slice(0, 10), visitor: st.visitor });
 }

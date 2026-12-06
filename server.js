@@ -991,7 +991,12 @@ function route(req, res) {
     shop
       .oauthCallback(am[1], url.searchParams.get('code'), url.searchParams.get('state'), origin)
       .then((token) => go(token ? `/?login=${token}` : '/?loginerr=1'))
-      .catch(() => go('/?loginerr=1'));
+      .catch((e) => {
+        // 원인만 남김 (키·코드 값은 남기지 않음)
+        const why = url.searchParams.get('error') || String((e && e.message) || 'fail').replace(/[^\w:-]/g, '').slice(0, 40);
+        console.warn(`[로그인 실패] ${am[1]} ${why}`);
+        go(`/?loginerr=${encodeURIComponent(`${am[1]}:${why}`)}`);
+      });
     return;
   }
   // AI 상담친구 포근이 (대화는 저장하지 않음)
