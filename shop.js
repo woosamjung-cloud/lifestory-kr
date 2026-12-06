@@ -179,6 +179,7 @@ export function wallet(visitor) {
     hasCode: !!(a && a.code),
     hearts: { received: a ? a.heartsIn || 0 : 0, given: a ? a.heartsOut || 0 : 0 },
     email: a && a.email ? whoText(a) : null, // 로그인한 계정 (이메일은 가려서, 소셜은 프로필 이름으로)
+    nick: a && a.email && a.nick ? String(a.nick).slice(0, 10) : null, // 계정 프로필 이름 (별명으로 쓸지 고를 수 있게)
   };
 }
 

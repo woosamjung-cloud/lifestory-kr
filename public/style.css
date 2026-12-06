@@ -163,6 +163,18 @@ h3 { font-size: 32px; }
 #nick:focus, #petname:focus, textarea:focus { border-color: var(--accent); }
 textarea { resize: none; line-height: 1.5; }
 
+/* 3단계: 로그인 계정 (계정 이름을 별명으로 쓸지, 따로 정할지) */
+.acct-box { border: 2px solid var(--line); background: var(--paper-2); border-radius: 14px; padding: 10px 12px; margin-top: 4px; }
+.acct-who { margin: 0 0 8px; font-size: 14px; line-height: 1.45; }
+.acct-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acct-opt, .acct-login {
+  border: 2px solid var(--line); background: var(--paper); color: var(--ink);
+  border-radius: 12px; padding: 9px 8px; font: inherit; font-size: 14px; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.acct-opt[aria-checked="true"] { border-color: var(--accent); font-weight: 700; }
+.acct-login { width: 100%; font-weight: 700; border-color: var(--accent); }
+
 .char-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .char-opt {
   border: 2px solid var(--line);

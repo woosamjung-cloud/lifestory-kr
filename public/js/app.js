@@ -827,10 +827,51 @@ function goStep(n) {
   if (WZ_NEXT[n]) $('wz-next').textContent = tOr(WZ_NEXT[n][0], WZ_NEXT[n][1]);
   wz.querySelector('.wz-body').scrollTop = 0;
   if (n === 2) requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); // 숨어 있던 노선도 크기 맞춤
+  if (n === 3) renderAcct();
   posterOn();
   if (document.activeElement && document.activeElement.blur && wz.contains(document.activeElement)) document.activeElement.blur();
 }
 $('wz-next').addEventListener('click', () => goStep(wzStep + 1));
+// 3단계 계정 칸: 로그인했으면 계정 이름을 별명으로 쓸지 따로 정할지 고르고, 안 했으면 로그인하고 타기
+function renderAcct() {
+  const box = $('acct-box');
+  const canLogin = !!(shopInfo && shopInfo.mode !== 'off' && (((shopInfo.auth || []).length) || shopInfo.firebase));
+  const inUser = !!myWallet.email;
+  box.hidden = !inUser && !canLogin;
+  if (box.hidden) return;
+  $('acct-pick').hidden = !inUser || !myWallet.nick;
+  $('acct-login').hidden = inUser;
+  if (!inUser) {
+    $('acct-who').textContent = tOr('acct.ask', '가입했나요? 로그인하면 산 동전·아이템을 그대로 써요');
+    return;
+  }
+  $('acct-who').textContent = tOr('acct.in', '✅ {who} 로 타요').replace('{who}', myWallet.email);
+  if (!myWallet.nick) return;
+  const mode = store.get('nickMode', 'account');
+  const [accBtn, ownBtn] = $('acct-pick').querySelectorAll('.acct-opt');
+  accBtn.textContent = tOr('acct.use', '계정 이름 ({nick})').replace('{nick}', myWallet.nick);
+  accBtn.setAttribute('aria-checked', String(mode !== 'custom'));
+  ownBtn.setAttribute('aria-checked', String(mode === 'custom'));
+  if (mode !== 'custom' && $('nick').value.trim() !== myWallet.nick) $('nick').value = myWallet.nick;
+}
+$('acct-pick').addEventListener('click', (e) => {
+  const b = e.target.closest('.acct-opt');
+  if (!b) return;
+  store.set('nickMode', b.dataset.mode);
+  if (b.dataset.mode === 'custom') {
+    if ($('nick').value.trim() === myWallet.nick) $('nick').value = '';
+    renderAcct();
+    $('nick').focus();
+  } else renderAcct();
+});
+$('nick').addEventListener('input', () => {
+  // 계정 이름과 다르게 적으면 '별명 따로 정하기'로
+  if (myWallet.email && myWallet.nick && $('nick').value.trim() !== myWallet.nick && store.get('nickMode', 'account') !== 'custom') {
+    store.set('nickMode', 'custom');
+    renderAcct();
+  }
+});
+$('acct-login').addEventListener('click', () => openLogin(() => renderAcct(), 'nick'));
 $('wz-prev').addEventListener('click', () => goStep(wzStep - 1));
 wz.querySelectorAll('.wz-dot').forEach((d) => d.addEventListener('click', () => goStep(Number(d.dataset.go))));
 // 다시 온 손님: 지난번 모습 그대로 바로 타기
@@ -1443,6 +1484,7 @@ function setWallet(w) {
   });
   $('wish-coins').textContent = myWallet.coins;
   $('shop-coins').textContent = myWallet.coins;
+  if (wzStep === 3) renderAcct();
   $('login-who').hidden = !myWallet.email;
   if (myWallet.email) $('login-who').textContent = `👤 ${myWallet.email} · 로그인됨`;
   const hh = myWallet.hearts;
@@ -1608,10 +1650,12 @@ $('shop-back').addEventListener('click', () => setShopView('main'));
 
 // ---------- 이메일 간편 로그인 (결제할 때만 요청) ----------
 let afterLogin = null; // 로그인 뒤 이어서 할 일 (멈췄던 결제)
+let loginWhy = 'login'; // 'nick': 3단계에서 로그인 (돌아오면 상점을 띄우지 않고 그 단계로)
 const postJson = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ ok: r.ok, body: await r.json() }));
 const SOCIAL = { kakao: ['kakao', '💬 카카오로 시작하기'], google: ['google', 'G  구글로 시작하기'], naver: ['naver', 'N  네이버로 시작하기'] };
-function openLogin(next) {
+function openLogin(next, why = 'login') {
   afterLogin = next || null;
+  loginWhy = why;
   const box = $('social-login');
   box.innerHTML = '';
   for (const p of (shopInfo && shopInfo.auth) || []) {
@@ -1619,7 +1663,7 @@ function openLogin(next) {
     a.className = SOCIAL[p][0];
     a.textContent = SOCIAL[p][1];
     a.href = `auth/${p}/start?visitor=${encodeURIComponent(net.visitor)}`;
-    a.addEventListener('click', () => saveReturn('login'));
+    a.addEventListener('click', () => saveReturn(loginWhy));
     box.append(a);
   }
   // 파이어베이스 로그인이 켜져 있으면 구글 버튼 (팝업이 바로 열리도록 미리 불러 둠)
@@ -1704,8 +1748,8 @@ async function finishLogin(token, res) {
   if (!r.ok) throw new Error(r.body.error || '로그인 실패');
   if (r.body.visitor !== net.visitor) net.adoptVisitor(r.body.visitor);
   setWallet(r.body.wallet);
-  // 소셜 계정의 프로필 이름을 내 별명으로 씀 (나중에 바꿀 수 있음)
-  if (r.body.nick) {
+  // 소셜 계정의 프로필 이름을 내 별명으로 씀 ('별명 따로 정하기'를 골랐으면 그대로 둠)
+  if (r.body.nick && (store.get('nickMode', 'account') !== 'custom' || !state.profile.name)) {
     state.profile.name = r.body.nick.slice(0, 10);
     store.set('name', state.profile.name);
     $('nick').value = state.profile.name;
@@ -1769,7 +1813,8 @@ $('login-form').addEventListener('submit', async (e) => {
 // (나가기 전 위치를 기억 → 돌아오면 타고 있던 열차에 다시 타거나, 보던 단계로)
 function saveReturn(why) {
   try {
-    sessionStorage.setItem('haedoti.return', JSON.stringify({ why, ride: state.screen === 'ride', step: wzStep, t: Date.now() }));
+    // localStorage: 카카오톡 앱 등을 거치면 새 탭으로 돌아와 sessionStorage가 비어 있음
+    localStorage.setItem('haedoti.return', JSON.stringify({ why, ride: state.screen === 'ride', step: wzStep, t: Date.now() }));
   } catch {
     /* 저장 불가 */
   }
@@ -1777,8 +1822,8 @@ function saveReturn(why) {
 function takeReturn() {
   let r = null;
   try {
-    r = JSON.parse(sessionStorage.getItem('haedoti.return') || 'null');
-    sessionStorage.removeItem('haedoti.return');
+    r = JSON.parse(localStorage.getItem('haedoti.return') || 'null');
+    localStorage.removeItem('haedoti.return');
   } catch {
     return null;
   }
@@ -1813,6 +1858,7 @@ if (params.get('loginerr')) {
 if (params.get('login')) {
   finishLogin(params.get('login'))
     .then(() => {
+      if (backFrom && backFrom.why === 'nick') return renderAcct(); // 3단계에서 로그인했으면 그 단계 그대로
       if (shopInfo && shopInfo.mode !== 'off') whenBack(backFrom, () => openShop('이제 결제할 수 있어요'));
     })
     .catch((e) => toast(e.message));

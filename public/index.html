@@ -202,6 +202,14 @@
       <form id="board-form" class="home-form" autocomplete="off">
         <!-- 3 나의 모습 -->
         <div class="step" data-step="3">
+          <div class="acct-box" id="acct-box" hidden>
+            <p class="acct-who" id="acct-who"></p>
+            <div class="acct-pick" id="acct-pick" role="radiogroup" aria-label="별명 정하기">
+              <button type="button" class="acct-opt" data-mode="account" role="radio" aria-checked="true"></button>
+              <button type="button" class="acct-opt" data-mode="custom" role="radio" aria-checked="false" data-i18n="acct.custom">별명 따로 정하기</button>
+            </div>
+            <button type="button" class="acct-login" id="acct-login" data-i18n="acct.login">🔑 로그인하고 타기</button>
+          </div>
           <label class="field-label" for="nick"><span data-i18n="form.name">별명</span> <span class="muted" data-i18n="form.nameHint">(선택, 승차권과 가까이 온 사람에게 보여요)</span></label>
           <input id="nick" name="nick" maxlength="10" placeholder="예) 잠꾸러기" data-i18n-ph="form.namePh" enterkeyhint="done">
 
