@@ -37,12 +37,16 @@ function serviceAccount() {
 }
 
 export function webConfig() {
+  const raw = process.env.FIREBASE_WEB_CONFIG || '';
+  let c = null;
   try {
-    const c = JSON.parse(process.env.FIREBASE_WEB_CONFIG || 'null');
-    if (c && c.apiKey && c.authDomain && c.projectId) return { apiKey: c.apiKey, authDomain: c.authDomain, projectId: c.projectId, appId: c.appId || '' };
+    c = JSON.parse(raw || 'null');
   } catch {
-    /* 형식 오류 */
+    // 파이어베이스 화면의 코드(const firebaseConfig = { apiKey: "..." ... })를 그대로 붙여 넣어도 값만 골라 씀
+    const get = (k) => (raw.match(new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`)) || [])[1];
+    c = { apiKey: get('apiKey'), authDomain: get('authDomain'), projectId: get('projectId'), appId: get('appId') };
   }
+  if (c && c.apiKey && c.authDomain && c.projectId) return { apiKey: c.apiKey, authDomain: c.authDomain, projectId: c.projectId, appId: c.appId || '' };
   return null;
 }
 
