@@ -1,0 +1,58 @@
+// 쿠키페이 결제 확인: 쿠키페이 결제검증 결과와 주문 금액이 같을 때만, 한 번만 지급
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르면 지급 안 함', async () => {
+  process.env.SHOP_MODE = 'live';
+  process.env.FIREBASE_SERVICE_ACCOUNT = 'test-only'; // 영구 보관 안전장치 통과용 (연결은 안 함)
+  process.env.COOKIEPAY_ENV = 'sandbox';
+  process.env.COOKIEPAY_SANDBOX_API_ID = 'testid';
+  process.env.COOKIEPAY_SANDBOX_SECRET = 'testkey';
+  const realFetch = globalThis.fetch;
+  let paidAmount = 0;
+  const calls = [];
+  globalThis.fetch = async (url, opt) => {
+    calls.push({ url: String(url), headers: opt.headers });
+    const body = String(url).endsWith('/payAuth/token') ? { RTN_CD: '0000', TOKEN: 'tok' } : { RESULTCODE: '0000', ORDERNO: JSON.parse(opt.body).tid.split(':')[0], AMOUNT: String(paidAmount) };
+    return { status: 200, text: async () => JSON.stringify(body) };
+  };
+  try {
+    const shop = await import('../shop.js');
+    shop.initShop(fs.mkdtempSync(path.join(os.tmpdir(), 'cp-')));
+    assert.equal(shop.shopMode(), 'live');
+    assert.ok(shop.shopPublicInfo().cookiepay && shop.shopPublicInfo().cookiepay.apiId === 'testid');
+    assert.ok(!JSON.stringify(shop.shopPublicInfo()).includes('testkey'), '연동키는 화면에 보내지 않음');
+    const v = 'cookietest1234';
+    shop.socialToken({ key: 'kakao:1', email: null, nick: '', visitor: v });
+    const tk = shop.socialToken({ key: 'kakao:cp', email: null, nick: '테스트', visitor: v });
+    shop.loginVerify(tk, v);
+    const product = Object.keys(shop.PRODUCTS).find((k) => shop.PRODUCTS[k].group === 'coins');
+    const o = shop.createOrder(v, product);
+    assert.ok(o.orderId, JSON.stringify(o));
+    const before = shop.wallet(v).coins;
+    // 금액이 다르면 지급 안 함
+    paidAmount = o.amount - 1;
+    assert.ok((await shop.cookieConfirm(o.orderId, `${o.orderId}:T1`)).error);
+    assert.equal(shop.wallet(v).coins, before);
+    // 새 주문, 금액이 맞으면 지급 + 두 번 와도 한 번만
+    const o2 = shop.createOrder(v, product);
+    paidAmount = o2.amount;
+    assert.ok((await shop.cookieConfirm(o2.orderId, `${o2.orderId}:T2`)).ok);
+    const after = shop.wallet(v).coins;
+    assert.ok(after > before);
+    assert.ok((await shop.cookieConfirm(o2.orderId, `${o2.orderId}:T2`)).already);
+    assert.equal(shop.wallet(v).coins, after);
+    // 모든 호출에 User-Agent (없으면 406)
+    assert.ok(calls.every((c) => c.headers['User-Agent']));
+    assert.ok(calls.some((c) => c.url.startsWith('https://sandbox.cookiepayments.com/api/paycert') && c.headers.TOKEN === 'tok'));
+    // 취소 통지: 취소로 표시하고 동전 회수
+    assert.ok(shop.cookieCancelled(o2.orderId, `${o2.orderId}:T2`).ok);
+    assert.equal(shop.wallet(v).coins, before);
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of ['SHOP_MODE', 'FIREBASE_SERVICE_ACCOUNT', 'COOKIEPAY_ENV', 'COOKIEPAY_SANDBOX_API_ID', 'COOKIEPAY_SANDBOX_SECRET']) delete process.env[k];
+  }
+});

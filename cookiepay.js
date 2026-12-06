@@ -1,0 +1,70 @@
+// 쿠키페이 (국내 카드 결제창) — 쿠키페이 공식 문서(cookiepayments.com/docs 「인증 결제」)대로
+//
+// 흐름
+//  1) 화면: 쿠키페이 결제창 스크립트로 결제 요청 (주문번호·금액은 서버가 만든 주문 그대로)
+//  2) 결제가 끝나면 쿠키페이가 RETURNURL(/api/shop/cookiepay/return)로 RESULTCODE·ENC_DATA를 보냄
+//  3) 서버: ENC_DATA 복호화 → 결제검증 API(/api/paycert)로 TID의 실제 결제 금액을 다시 확인 → 주문 금액과 같을 때만 지급
+//  4) 결제 완료 통지(Noti)도 같은 확인을 거쳐 한 번만 지급 (창을 닫아 2)가 안 와도 지급됨)
+//
+// Render 환경 변수 (값은 채팅 금지)
+//  COOKIEPAY_ENV            sandbox(기본) | live
+//  COOKIEPAY_API_ID         라이브 연동 ID          COOKIEPAY_SECRET          라이브 연동키
+//  COOKIEPAY_SANDBOX_API_ID 샌드박스 연동 ID        COOKIEPAY_SANDBOX_SECRET  샌드박스 연동키
+//
+// 주의 (퍼스널멘토 개발팀장 조언): User-Agent가 없으면 406, 라이브 키를 샌드박스 주소에 쓰면 E003.
+// 이 사이트 전용 가맹점 키만 씁니다 (다른 사업 키 사용 금지: 노티가 다른 서버로 감).
+
+const UA = 'BlanketExpress/1.0 (+https://theblanketexpress.com)';
+
+export const cpSandbox = () => String(process.env.COOKIEPAY_ENV || 'sandbox').toLowerCase() !== 'live';
+export const cpBase = () => (cpSandbox() ? 'https://sandbox.cookiepayments.com' : 'https://www.cookiepayments.com');
+const cpId = () => (cpSandbox() ? process.env.COOKIEPAY_SANDBOX_API_ID : process.env.COOKIEPAY_API_ID) || '';
+const cpKey = () => (cpSandbox() ? process.env.COOKIEPAY_SANDBOX_SECRET : process.env.COOKIEPAY_SECRET) || '';
+export const cpReady = () => !!(cpId() && cpKey());
+/** 화면에 알려 줄 값 (연동 ID는 결제창 스크립트에 원래 들어가는 공개 값, 연동키는 절대 보내지 않음) */
+export const cpPublic = () => (cpReady() ? { apiId: cpId(), base: cpBase(), sandbox: cpSandbox() } : null);
+export const cpApiId = () => cpId();
+
+async function call(path, body, headers = {}) {
+  const res = await fetch(cpBase() + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'User-Agent': UA, ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  });
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`cookiepay ${path} ${res.status}`);
+  }
+}
+
+// 토큰 (약 1시간 유효 → 50분 동안 다시 씀)
+let tok = null;
+async function token() {
+  if (tok && tok.exp > Date.now() && tok.id === cpId()) return tok.v;
+  const r = await call('/payAuth/token', { pay2_id: cpId(), pay2_key: cpKey() });
+  if (String(r.RTN_CD) !== '0000' || !r.TOKEN) throw new Error(`token ${r.RTN_CD || ''}`);
+  tok = { v: r.TOKEN, exp: Date.now() + 50 * 60 * 1000, id: cpId() };
+  return tok.v;
+}
+
+/** 결제 결과(ENC_DATA) 복호화 → decryptData 객체 */
+export async function cpDecrypt(encData) {
+  const r = await call('/EdiAuth/cookiepay_edi_decrypt', { API_ID: cpId(), ENC_DATA: String(encData) }, { ApiKey: cpKey() });
+  if (String(r.RESULTCODE) !== '0000' || !r.decryptData) throw new Error(`decrypt ${r.RESULTCODE || ''}`);
+  return typeof r.decryptData === 'string' ? JSON.parse(r.decryptData) : r.decryptData;
+}
+
+/** 결제검증: TID로 쿠키페이에 실제 결제된 주문번호·금액을 물어봄 */
+export async function cpVerify(tid) {
+  const r = await call('/api/paycert', { tid: String(tid) }, { TOKEN: await token() });
+  return { ok: String(r.RESULTCODE) === '0000', orderNo: String(r.ORDERNO || ''), amount: Number(r.AMOUNT), code: String(r.RESULTCODE || '') };
+}
+
+/** 결제 취소 (관리자용, 지금은 화면 없음: 쿠키페이 관리자 화면에서 취소해도 됨) */
+export async function cpCancel(tid, reason) {
+  const r = await call('/api/cancel', { tid: String(tid), reason: String(reason || '고객 요청').slice(0, 100) }, { TOKEN: await token(), ApiKey: cpKey() });
+  return { ok: String(r.RESULTCODE || r.RTN_CD) === '0000', raw: r };
+}

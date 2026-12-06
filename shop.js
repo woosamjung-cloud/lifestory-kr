@@ -3,7 +3,8 @@
 // SHOP_MODE 환경 변수
 //   off  : 상점 숨김
 //   test : 테스트 결제 (실제 돈이 나가지 않음, 기본값)
-//   live : 토스페이먼츠 실제 결제 (TOSS_CLIENT_KEY, TOSS_SECRET_KEY 필요)
+//   live : 실제 결제 — 쿠키페이(COOKIEPAY_*, cookiepay.js) 또는 토스페이먼츠(TOSS_CLIENT_KEY, TOSS_SECRET_KEY)
+//          쿠키페이 결제 완료 통지 URL: https://theblanketexpress.com/api/shop/cookiepay/noti (쿠키페이 관리자 > API 연동 > PG 연동 설정)
 //
 // 주의: 실제 판매(live) 전에는 파이어베이스(FIREBASE_SERVICE_ACCOUNT)를 꼭 연결하세요 (cloud.js).
 //       무료 서버는 재시작하면 파일이 사라지는데, 연결해 두면 Firestore에서 되살립니다.
@@ -12,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { cloudSoon } from './cloud.js';
+import { cpReady, cpPublic, cpVerify } from './cookiepay.js';
 
 const DAY = 86400000;
 
@@ -95,7 +97,8 @@ export const SAYINGS = [
 
 export function shopMode() {
   const m = (process.env.SHOP_MODE || 'test').toLowerCase();
-  if (m === 'live' && !(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY)) return 'test';
+  // 실제 결제는 결제 회사 키가 있을 때만: 쿠키페이(국내 카드) 또는 토스페이먼츠
+  if (m === 'live' && !cpReady() && !(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY)) return 'test';
   // 안전장치: 파이어베이스(영구 보관) 없이 실제 결제를 받으면 서버가 다시 켜질 때 산 것이 사라지므로 테스트로만
   if (m === 'live' && !process.env.FIREBASE_SERVICE_ACCOUNT) return 'test';
   return ['off', 'test', 'live'].includes(m) ? m : 'test';
@@ -394,6 +397,51 @@ export async function confirmOrder({ orderId, paymentKey, amount }) {
   return { ok: true, wallet: wallet(o.visitor), test: mode === 'test' };
 }
 
+// ---------- 쿠키페이 결제 확인 (결제창 결과·결제 완료 통지 둘 다 여기로) ----------
+// 화면이나 통지가 보낸 값은 믿지 않고, 쿠키페이 결제검증 API로 TID의 실제 주문번호·금액을 다시 확인한 뒤 한 번만 지급
+export async function cookieConfirm(orderNo, tid) {
+  const o = db.orders[String(orderNo || '')];
+  if (!o) return { error: '주문을 찾을 수 없어요' };
+  if (o.status === 'done') return { ok: true, already: true, visitor: o.visitor };
+  if (o.currency !== 'KRW' || shopMode() !== 'live' || !cpReady()) return { error: '결제 정보가 올바르지 않아요' };
+  if (typeof tid !== 'string' || !tid || tid.length > 60) return { error: '결제 정보가 올바르지 않아요' };
+  let v;
+  try {
+    v = await cpVerify(tid);
+  } catch (err) {
+    console.error('[쿠키페이] 결제검증 오류', err && err.message);
+    return { error: '결제 확인 중 오류가 났어요. 잠시 후 다시 들어와 주세요' };
+  }
+  if (!v.ok || v.orderNo !== String(orderNo) || v.amount !== o.amount) {
+    console.error('[쿠키페이] 결제검증 불일치', v.code, v.orderNo === String(orderNo), v.amount, o.amount);
+    o.status = 'failed';
+    o.failure = `paycert:${v.code}`;
+    dirty = true;
+    return { error: '결제가 확인되지 않았어요' };
+  }
+  if (o.status === 'done') return { ok: true, already: true, visitor: o.visitor }; // 확인하는 사이 통지가 먼저 처리한 경우
+  o.status = 'done';
+  o.paidAt = Date.now();
+  o.tid = tid;
+  o.method = 'cookiepay';
+  grant(o.visitor, o.product);
+  saveShop(true);
+  return { ok: true, visitor: o.visitor };
+}
+// 쿠키페이 관리자 화면에서 취소하면 오는 취소 통지: 주문을 취소로 표시하고, 남아 있는 만큼 동전을 회수 (기록용)
+export function cookieCancelled(orderNo, tid) {
+  const o = db.orders[String(orderNo || '')];
+  if (!o || o.status !== 'done' || (o.tid && tid && o.tid !== String(tid))) return { ok: false };
+  o.status = 'cancelled';
+  o.cancelledAt = Date.now();
+  const coins = PRODUCTS[o.product]?.grants?.coins || 0;
+  const a = account(o.visitor, false);
+  if (a && coins) a.coins = Math.max(0, a.coins - coins);
+  dirty = true;
+  saveShop(true);
+  return { ok: true };
+}
+
 // ---------- 이메일 간편 로그인 (결제할 때만 요청) ----------
 // 메일로 보낸 링크를 누르면 로그인. 비밀번호 없음.
 // Render 환경변수: RESEND_API_KEY(메일 발송), MAIL_FROM(보내는 주소, 예: '이불 밖은 추우니까 <hello@도메인>')
@@ -581,7 +629,8 @@ export function shopPublicInfo() {
   const paypal = paypalReady() ? { clientId: process.env.PAYPAL_CLIENT_ID, env: process.env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox' } : null;
   return {
     mode: shopMode(),
-    clientKey: shopMode() === 'live' ? process.env.TOSS_CLIENT_KEY : null,
+    clientKey: shopMode() === 'live' && !cpReady() ? process.env.TOSS_CLIENT_KEY : null,
+    cookiepay: shopMode() === 'live' ? cpPublic() : null, // 국내 카드 결제창 (있으면 토스 대신)
     products: Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, { group: p.group, name: p.name, price: p.price, usd: p.usd || null, icon: p.icon, desc: p.desc, coins: p.grants.coins || 0, items: p.grants.items || [], list: p.group === 'coins' ? p.grants.coins * COIN_PRICE : 0, listUsd: p.group === 'coins' ? Math.round(p.grants.coins * COIN_PRICE_USD * 100) / 100 : 0 }])),
     paypal,
     wishes: WISHES,

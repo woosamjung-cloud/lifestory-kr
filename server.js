@@ -15,6 +15,7 @@ import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
 import * as push from './push.js';
+import { cpDecrypt, cpApiId } from './cookiepay.js';
 import { cloudRestore, cloudSync, webConfig, verifyFirebaseToken, cloudStatus } from './cloud.js';
 import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME, buddyMore, buddyLeft, initBuddy, saveBuddy, FREE_TOKENS, COIN_TOKENS } from './buddy.js';
 
@@ -890,6 +891,65 @@ function publicOrigin(req) {
   return `${proto}://${safe}`;
 }
 
+// ---------- 쿠키페이: 결제창 결과와 결제 완료 통지 ----------
+// 쿠키페이는 form 또는 JSON으로 보내므로 둘 다 읽음 (작은 크기만)
+function readForm(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (ch) => {
+      if (data === null) return;
+      data += ch.toString('latin1'); // 한글이 EUC-KR로 올 수 있어 글자는 쓰지 않고 영문·숫자 항목만 씀
+      if (data.length > 32768) {
+        data = null;
+        resolve({});
+      }
+    });
+    req.on('end', () => {
+      if (data === null) return;
+      const t = data.trim();
+      try {
+        if (t.startsWith('{')) return resolve(JSON.parse(t));
+      } catch {
+        return resolve({});
+      }
+      resolve(Object.fromEntries(new URLSearchParams(t)));
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+// 결제창이 새 창이면 원래 창을 결과 화면으로 보내고 닫음, 같은 창이면 그대로 이동 (스크립트는 파일로: CSP)
+function payResultPage(res, target) {
+  const safe = target.replace(/[^\w\-./?=&%:]/g, '');
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>결제 확인</title><body style="background:#16204a;color:#fdf3e1;font-family:sans-serif;text-align:center;padding-top:30vh"><p id="cp-go" data-to="${safe}">결제를 확인했어요. 잠시만요…</p><p><a style="color:#ffd98a" href="${safe}">돌아가기</a></p><script src="/js/cp-return.js"></script></body>`);
+}
+async function cookiepayReturn(req, res) {
+  const f = await readForm(req);
+  const fail = (msg) => payResultPage(res, `/?pay=fail&message=${encodeURIComponent(msg)}`);
+  if (String(f.RESULTCODE) !== '0000' || !f.ENC_DATA) return fail('결제를 취소했거나 실패했어요');
+  try {
+    const d = await cpDecrypt(f.ENC_DATA);
+    if (String(d.RESULTCODE ?? '0000') !== '0000') return fail('결제가 승인되지 않았어요');
+    const r = await shop.cookieConfirm(d.ORDERNO, String(d.TID || ''));
+    if (r.error) return fail(r.error);
+    return payResultPage(res, `/?pay=success&cp=1&orderId=${encodeURIComponent(String(d.ORDERNO))}`);
+  } catch (err) {
+    console.error('[쿠키페이] 결과 처리 오류', err && err.message);
+    return fail('결제 확인 중 오류가 났어요. 결제됐다면 잠시 뒤 자동으로 들어와요');
+  }
+}
+async function cookiepayNoti(req, res) {
+  const f = await readForm(req);
+  try {
+    if (String(f.noti_type || '').toLowerCase() === 'cancel') shop.cookieCancelled(f.orderno || f.ORDERNO, f.tid || f.TID);
+    else if (f.API_ID && String(f.API_ID) === cpApiId() && f.ORDERNO && f.TID) await shop.cookieConfirm(f.ORDERNO, String(f.TID));
+  } catch (err) {
+    console.error('[쿠키페이] 통지 처리 오류', err && err.message);
+  }
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end('OK');
+}
+
 async function handleShop(req, res, url) {
   const route = url.pathname.slice('/api/shop'.length) || '/';
   if (req.method === 'GET' && route === '/') {
@@ -897,6 +957,8 @@ async function handleShop(req, res, url) {
     return json(res, 200, { ...shop.shopPublicInfo(), firebase: webConfig(), wallet: shop.wallet(visitor) });
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
+  if (route === '/cookiepay/return') return cookiepayReturn(req, res);
+  if (route === '/cookiepay/noti') return cookiepayNoti(req, res);
   const ip = clientIp(req);
   const hits = (postHits.get(ip) || 0) + 1;
   postHits.set(ip, hits);
@@ -930,17 +992,17 @@ async function handleShop(req, res, url) {
 // 보안 헤더: 다른 사이트에 끼워 넣기·내용 추측·주소 새기 막기, 불러올 수 있는 곳을 정해 둠
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://www.gstatic.com https://apis.google.com https://js.tosspayments.com https://www.paypal.com https://*.paypal.com https://maps.googleapis.com https://maps.gstatic.com",
+  "script-src 'self' https://sandbox.cookiepayments.com https://www.cookiepayments.com https://code.jquery.com https://www.gstatic.com https://apis.google.com https://js.tosspayments.com https://www.paypal.com https://*.paypal.com https://maps.googleapis.com https://maps.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
   "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob:",
-  "connect-src 'self' ws: wss: https://*.paypal.com https://*.tosspayments.com https://maps.googleapis.com https://*.googleapis.com https://maps.gstatic.com https://www.gstatic.com",
+  "connect-src 'self' ws: wss: https://sandbox.cookiepayments.com https://www.cookiepayments.com https://*.paypal.com https://*.tosspayments.com https://maps.googleapis.com https://*.googleapis.com https://maps.gstatic.com https://www.gstatic.com",
   "worker-src 'self' blob:",
-  "frame-src https://*.paypal.com https://*.tosspayments.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+  "frame-src https://sandbox.cookiepayments.com https://www.cookiepayments.com https://*.paypal.com https://*.tosspayments.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://sandbox.cookiepayments.com https://www.cookiepayments.com",
   "object-src 'none'",
 ].join('; ');
 function securityHeaders(req, res) {

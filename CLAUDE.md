@@ -12,7 +12,7 @@
   (blanketexpress.com은 2006년부터 다른 사람이 쓰고 있어 제외. 글로벌 기준으로 Blanket-In보다 Blanket Express가 뜻·철자 전달이 쉬워 선택)
 - 배포: 브랜치 `claude/stoic-clarke-s22qwm` → Render 자동 배포 (https://theblanketexpress.com, 예전 주소 https://bangguseok-haedoti.onrender.com 도 계속 열림)
 - 구조: `server.js`(웹소켓·API), `shop.js`(상점·로그인·결제), `public/js/scene.js`(장면), `sealife.js`(바다 이벤트),
-  `train.js`(출발·귀가 막간), `characters.js`(사람·반려동물), `ambience.js`(소리), `camera.js`(카메라 공통 규칙).
+  `train.js`(출발·귀가 막간), `characters.js`(사람·반려동물), `ambience.js`(소리), `camera.js`(카메라 공통 규칙), `cookiepay.js`(쿠키페이 국내 카드 결제).
 
 ## 대표님 선호
 - 답변은 한국어로, 쉽고 편하게. 보고서는 docx.

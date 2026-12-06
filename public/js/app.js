@@ -1835,6 +1835,25 @@ async function buy(product, btn) {
       await confirmPayment({ orderId: order.orderId, paymentKey: 'test', amount: order.amount });
       return;
     }
+    if (shopInfo.mode === 'live' && shopInfo.cookiepay) {
+      // 쿠키페이 결제창: 결제가 끝나면 서버(/api/shop/cookiepay/return)가 실제 결제 금액을 확인한 뒤 이 화면으로 돌려보냄
+      const cp = shopInfo.cookiepay;
+      await loadScript('https://code.jquery.com/jquery-1.12.4.min.js');
+      await loadScript(`${cp.base}/js/cookiepayments-1.1.4.js`);
+      window.cookiepayments.init({ api_id: cp.apiId });
+      saveReturn('pay');
+      window.cookiepayments.payrequest({
+        ORDERNO: order.orderId,
+        PRODUCTNAME: String(order.orderName).replace(/&/g, ' '), // & 가 있으면 오류
+        AMOUNT: String(order.amount),
+        BUYERNAME: (state.profile.name || '손님').slice(0, 20),
+        PAYMETHOD: 'CARD',
+        PRODUCTCODE: product,
+        BUYERID: net.visitor.slice(0, 20),
+        RETURNURL: `${location.origin}/api/shop/cookiepay/return`,
+      });
+      return;
+    }
     if (shopInfo.mode === 'live') {
       // 토스페이먼츠 결제창 (결제 후 이 페이지로 돌아와 확인)
       await loadScript('https://js.tosspayments.com/v2/standard');
@@ -1891,7 +1910,17 @@ function loadScript(src) {
 }
 
 // 결제창에서 돌아왔을 때
-if (params.get('pay') === 'success' && params.get('paymentKey')) {
+if (params.get('pay') === 'success' && params.get('cp')) {
+  // 쿠키페이: 서버가 이미 확인하고 지급함 → 지갑만 새로 받아 알려 줌
+  fetch(`api/shop?visitor=${encodeURIComponent(net.visitor)}`)
+    .then((r) => r.json())
+    .then((info) => {
+      if (info.wallet) setWallet(info.wallet);
+      whenBack(backFrom, () => toast('🎉 구매 완료! 고마워요'));
+    })
+    .catch(() => toast('🎉 구매 완료! 고마워요'))
+    .finally(() => history.replaceState(null, '', location.pathname));
+} else if (params.get('pay') === 'success' && params.get('paymentKey')) {
   confirmPayment({ orderId: params.get('orderId'), paymentKey: params.get('paymentKey'), amount: Number(params.get('amount')) })
     .catch((e) => toast(e.message))
     .finally(() => history.replaceState(null, '', location.pathname));
