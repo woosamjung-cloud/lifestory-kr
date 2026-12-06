@@ -31,6 +31,7 @@ function serviceAccount() {
     return JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'));
   } catch {
     console.error('FIREBASE_SERVICE_ACCOUNT 형식이 맞지 않아요 (JSON 내용 그대로 넣어 주세요)');
+    lastErr = 'format';
     return null;
   }
 }
@@ -46,6 +47,9 @@ export function webConfig() {
 }
 
 export const cloudOn = () => ready;
+let lastErr = '';
+// 연결 상태 (키 값은 절대 담지 않음): true / 'off'(키 없음) / 'fail:이유'
+export const cloudStatus = () => (ready ? true : process.env.FIREBASE_SERVICE_ACCOUNT ? `fail:${lastErr || 'starting'}` : 'off');
 
 async function connect() {
   const sa = serviceAccount();
@@ -127,6 +131,7 @@ export async function cloudRestore(dir, testDb = null) {
   } catch (err) {
     // 연결이 안 되면 파일 저장으로 계속 운행 (서비스는 멈추지 않음)
     console.error('파이어베이스 연결 실패, 파일에만 저장해요:', err.message);
+    lastErr = String(err.code || err.message || 'error').replace(/[^\w .:-]/g, '').slice(0, 80);
     ready = false;
     return false;
   }

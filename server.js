@@ -15,7 +15,7 @@ import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
 import * as push from './push.js';
-import { cloudRestore, cloudSync, webConfig, verifyFirebaseToken } from './cloud.js';
+import { cloudRestore, cloudSync, webConfig, verifyFirebaseToken, cloudStatus } from './cloud.js';
 import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME, buddyMore, buddyLeft, initBuddy, saveBuddy, FREE_TOKENS, COIN_TOKENS } from './buddy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1072,7 +1072,7 @@ function route(req, res) {
   }
   if (url.pathname === '/api/config') {
     // 화면에서 쓰는 공개 설정 (구글 지도 키는 브라우저용이라 공개돼도 되고, 구글 콘솔에서 사이트 주소로 제한함)
-    return json(res, 200, { mapsKey: process.env.GOOGLE_MAPS_KEY || null, buddy: buddyEnabled() ? { name: BUDDY_NAME, ai: buddyAI(), free: FREE_TOKENS, coin: COIN_TOKENS } : null });
+    return json(res, 200, { mapsKey: process.env.GOOGLE_MAPS_KEY || null, cloud: cloudStatus(), buddy: buddyEnabled() ? { name: BUDDY_NAME, ai: buddyAI(), free: FREE_TOKENS, coin: COIN_TOKENS } : null });
   }
   if (url.pathname === '/api/status') {
     const body = Object.fromEntries(
