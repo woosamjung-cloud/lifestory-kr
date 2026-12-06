@@ -3885,6 +3885,19 @@ export class Scene {
       }
     }
   }
+
+  // 지금 화면에 보이는 것 (포근이가 같이 보고 이야기하도록): ['고깃배', '돌고래 떼', ...]
+  viewNow() {
+    const out = [];
+    const SHIP = { cruise: '큰 유람선', fishing: '고깃배', yacht: '요트', ski: '수상스키 타는 사람' };
+    const JUMP = { dolphin: '물 위로 뛰어오르는 돌고래 떼', tuna: '튀어 오르는 참치', fish: '물 위로 튀는 작은 물고기 떼' };
+    const sea = this.sea || {};
+    for (const k of new Set((sea.ships || []).map((s) => s.kind))) out.push(SHIP[k] || '배');
+    for (const k of new Set((sea.jumps || []).map((j) => j.kind))) if (JUMP[k]) out.push(JUMP[k]);
+    if (this.planes && this.planes.length) out.push('하늘을 지나가는 비행기');
+    if (this.flock) out.push('날아가는 새 떼');
+    return out;
+  }
 }
 
 export function roundRect(ctx, x, y, w, h, r) {

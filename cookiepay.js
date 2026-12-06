@@ -12,7 +12,9 @@
 //  COOKIEPAY_SANDBOX_API_ID 샌드박스 연동 ID        COOKIEPAY_SANDBOX_SECRET  샌드박스 연동키
 //
 // 주의 (퍼스널멘토 개발팀장 조언): User-Agent가 없으면 406, 라이브 키를 샌드박스 주소에 쓰면 E003.
-// 이 사이트 전용 가맹점 키만 씁니다 (다른 사업 키 사용 금지: 노티가 다른 서버로 감).
+// 가맹 계정: 대표님 결정(2026-12-07)으로 같은 사업자(석세스아카)의 퍼스널멘토 쿠키페이 계정을 함께 씀.
+//  → 결제 완료 통지(노티)는 계정당 하나라 퍼멘 서버로 감. 그래서 이 사이트는 노티 없이
+//    RETURNURL + 결제검증(/api/paycert)만으로 지급함. 결제에는 ETC1='blanket' 표시를 붙여 구분.
 
 const UA = 'BlanketExpress/1.0 (+https://theblanketexpress.com)';
 

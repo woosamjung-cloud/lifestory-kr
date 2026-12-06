@@ -70,6 +70,17 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
   }
 
   // 손님 행동에 반응 (app.js가 부름)
+  let lastSight = 0;
+  const SIGHT = [
+    ['돌고래', ['헉 돌고래!! 봤어요? 🐬', '돌고래다~ 오늘 운 좋네요', '저기 저기! 돌고래 🐬']],
+    ['참치', ['방금 뭐 튀었죠? ㅋㅋ', '오 큰 물고기!']],
+    ['유람선', ['큰 배 지나가요 🛳', '저 배 타고 어디 가는 걸까요']],
+    ['고깃배', ['고깃배 나가네요… 부지런하다', '저 배는 뭐 잡으러 갈까요 ㅎㅎ']],
+    ['요트', ['요트 멋있다~', '저기 요트 보여요?']],
+    ['수상스키', ['수상스키 ㅋㅋ 안 추울까', '와 신나 보인다']],
+    ['비행기', ['비행기 지나가요 ✈️', '어디 가는 비행기일까요']],
+    ['새 떼', ['새들 날아가요', '오 새 떼~']],
+  ];
   const react = {
     stone(n) {
       if (!scene.buddy) return;
@@ -80,6 +91,16 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     cheer() {},
     sunMoment() {
       if (scene.buddy) setTimeout(() => scene.buddy && (scene.cheerAt(scene.buddySlot), scene.bubbleAt(scene.buddySlot, ctx().place === 'east' ? '해가 떴어요! 🌅' : '노을 정말 예뻐요 🌇')), 1200);
+    },
+    // 화면에 새로 보이는 것(돌고래·유람선·비행기 등)에 가끔 짧게 반응 (AI 비용 없음, 3분에 한 번까지)
+    sight(what) {
+      if (!scene.buddy || open_ || sending) return;
+      const now = Date.now();
+      if (now - lastSight < 180000 || Math.random() < 0.4) return;
+      const line = SIGHT.find(([k]) => what.includes(k));
+      if (!line) return;
+      lastSight = now;
+      setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, pick(line[1])), 900);
     },
     whale() {
       if (scene.buddy && !open_) setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, pick(['고래다! 🐋 꿈이 찾아왔나 봐요', '와… 꿈의 고래예요 ✨', '봤어요?! 오늘 꿈 하나 빌어요 🐋'])), 1800);
@@ -276,7 +297,7 @@ export function setupBuddy({ scene, state, store, toast, $, info, ctx, visitor =
     const typing = setTimeout(() => scene.buddy && scene.bubbleAt(scene.buddySlot, '…', false, 30000), 700);
     try {
       const c = ctx();
-      const r = await post('api/buddy', { visitor: visitor(), messages: history.slice(-12), ctx: { place: c.placeName, event: c.eventName, weather: c.weather, hour: c.hour } });
+      const r = await post('api/buddy', { visitor: visitor(), messages: history.slice(-12), ctx: { place: c.placeName, event: c.eventName, weather: c.weather, hour: c.hour, sun: c.sun, temp: c.temp, sees: c.sees, people: c.people, pet: c.pet, me: c.me } });
       clearTimeout(typing);
       if (!r.ok) {
         history.pop();

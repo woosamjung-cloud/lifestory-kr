@@ -344,9 +344,24 @@ function initBuddy(info) {
         stormy: (w.wind || 0) >= 14,
         light: scene.light ?? 1,
         hour,
+        // 포근이가 같이 보고 이야기하도록 지금 화면 정보 (해 상태, 보이는 것, 함께 보는 사람)
+        sun: `${$('hud-label').textContent} ${$('hud-count').textContent}`.trim(),
+        temp: w.temp ?? '',
+        sees: typeof scene.viewNow === 'function' ? scene.viewNow() : [],
+        people: $('hud-online').textContent,
+        pet: state.profile.pet && state.profile.pet !== 'none' ? state.profile.petName || '' : '',
+        me: state.profile.name || '',
       };
     },
   });
+  // 화면에 새로 나타난 것을 포근이에게 알려 줌 (돌고래가 뛰면 같이 반응)
+  let seen = new Set();
+  setInterval(() => {
+    if (state.screen !== 'ride' || typeof scene.viewNow !== 'function') return;
+    const now = new Set(scene.viewNow());
+    for (const k of now) if (!seen.has(k)) buddy.react.sight(k);
+    seen = now;
+  }, 4000);
   if (state.screen === 'ride') buddy.react.arrive();
 }
 
@@ -1851,6 +1866,7 @@ async function buy(product, btn) {
         PRODUCTCODE: product,
         BUYERID: net.visitor.slice(0, 20),
         RETURNURL: `${location.origin}/api/shop/cookiepay/return`,
+        ETC1: 'blanket', // 같은 쿠키페이 계정을 쓰는 퍼스널멘토 결제와 구분
       });
       return;
     }

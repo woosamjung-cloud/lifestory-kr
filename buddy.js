@@ -192,7 +192,10 @@ export async function buddyReply(body) {
     try {
       if (!client) client = new Anthropic({ timeout: 25000, maxRetries: 1 });
       const c = (body && body.ctx) || {};
-      const ctxLine = `지금 상황: ${String(c.place || '').slice(0, 20)} ${String(c.event || '').slice(0, 20)}, 날씨 ${String(c.weather || '알 수 없음').slice(0, 20)}, 한국 시각 ${String(c.hour ?? '').slice(0, 5)}시. 상황은 필요할 때만 아주 가끔 언급해. 이번 손님 말은 ${last.length}자${/[가-힣]/.test(last) && !/(요|니다|세요|죠|까)[.!?~ㅎㅋ\s]*$/.test(last) ? ', 반말이야 → 너도 반말로' : ''}. 대답은 ${replyLimit(last)}자 안쪽으로.`;
+      const t = (v, n) => String(v ?? '').replace(/[\n\r`]/g, ' ').slice(0, n);
+      const sees = Array.isArray(c.sees) ? c.sees.slice(0, 6).map((x) => t(x, 30)).filter(Boolean) : [];
+      const ctxLine = `[지금 둘이 함께 보고 있는 화면] 장소 ${t(c.place, 20)} 바닷가 (${t(c.event, 20)}), 한국 시각 ${t(c.hour, 5)}시, 날씨 ${t(c.weather || '알 수 없음', 20)}${c.temp !== '' && c.temp != null ? ` ${t(c.temp, 6)}°C` : ''}, 해: ${t(c.sun, 40) || '알 수 없음'}. 지금 바다·하늘에 보이는 것: ${sees.length ? sees.join(', ') : '특별히 지나가는 것 없음 (파도, 모닥불)'}. 함께 보는 사람: ${t(c.people, 20)}.${c.me ? ` 손님 별명: ${t(c.me, 10)}.` : ''}${c.pet ? ` 손님 옆 반려동물: ${t(c.pet, 8)}.` : ''}
+손님 이야기는 지금 눈앞에 보이는 것에서 시작될 때가 많아. "보여?", "저거 봐", "예쁘다"처럼 말하면 위 화면 정보에서 콕 집어 같이 보는 친구처럼 반응해. 보이지 않는 걸 지어내지 마. 이번 손님 말은 ${last.length}자${/[가-힣]/.test(last) && !/(요|니다|세요|죠|까)[.!?~ㅎㅋ\s]*$/.test(last) ? ', 반말이야 → 너도 반말로' : ''}. 대답은 ${replyLimit(last)}자 안쪽으로.`;
       const res = await client.messages.create({
         model: MODEL,
         max_tokens: 500, // 말풍선이라 짧게
