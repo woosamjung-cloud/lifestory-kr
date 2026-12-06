@@ -1604,6 +1604,7 @@ function openLogin(next) {
     a.className = SOCIAL[p][0];
     a.textContent = SOCIAL[p][1];
     a.href = `auth/${p}/start?visitor=${encodeURIComponent(net.visitor)}`;
+    a.addEventListener('click', () => saveReturn('login'));
     box.append(a);
   }
   // 파이어베이스 로그인이 켜져 있으면 구글 버튼 (팝업이 바로 열리도록 미리 불러 둠)
@@ -1738,6 +1739,44 @@ $('login-form').addEventListener('submit', async (e) => {
     msg.textContent = '📮 메일을 보냈어요. 메일함에서 "로그인하기"를 눌러 주세요. (15분 동안 유효, 스팸함도 확인해 주세요)';
   }
 });
+// 로그인·결제로 다른 사이트에 다녀와도 있던 곳으로 돌아오기
+// (나가기 전 위치를 기억 → 돌아오면 타고 있던 열차에 다시 타거나, 보던 단계로)
+function saveReturn(why) {
+  try {
+    sessionStorage.setItem('haedoti.return', JSON.stringify({ why, ride: state.screen === 'ride', step: wzStep, t: Date.now() }));
+  } catch {
+    /* 저장 불가 */
+  }
+}
+function takeReturn() {
+  let r = null;
+  try {
+    r = JSON.parse(sessionStorage.getItem('haedoti.return') || 'null');
+    sessionStorage.removeItem('haedoti.return');
+  } catch {
+    return null;
+  }
+  if (!r || Date.now() - r.t > 30 * 60 * 1000) return null;
+  try {
+    if (r.ride) sessionStorage.setItem('haedoti.autoboard', '1'); // 아래 '다시 탑승'이 이어서 태워 줌
+  } catch {
+    /* 저장 불가 */
+  }
+  if (!r.ride && r.step > 1) goStep(r.step);
+  return r;
+}
+// 돌아온 곳이 준비되면 할 일 (열차였다면 다시 탄 뒤에)
+function whenBack(ret, fn) {
+  if (!ret || !ret.ride) return setTimeout(fn, 600);
+  const iv = setInterval(() => {
+    if (state.screen === 'ride') {
+      clearInterval(iv);
+      setTimeout(fn, 800);
+    }
+  }, 250);
+  setTimeout(() => clearInterval(iv), 15000);
+}
+const backFrom = params.get('login') || params.get('loginerr') || params.get('pay') ? takeReturn() : null;
 if (params.get('loginerr')) {
   const why = String(params.get('loginerr'));
   const hint = /state/.test(why) ? ' (시간이 지났거나 서버가 다시 켜졌어요)' : /KOE010|invalid_client/.test(why) ? ' (카카오 Client Secret 설정 필요)' : /access_denied/.test(why) ? ' (동의를 취소했어요)' : '';
@@ -1748,7 +1787,7 @@ if (params.get('loginerr')) {
 if (params.get('login')) {
   finishLogin(params.get('login'))
     .then(() => {
-      if (shopInfo && shopInfo.mode !== 'off') setTimeout(() => openShop('이제 결제할 수 있어요'), 600);
+      if (shopInfo && shopInfo.mode !== 'off') whenBack(backFrom, () => openShop('이제 결제할 수 있어요'));
     })
     .catch((e) => toast(e.message));
   history.replaceState(null, '', location.pathname);
@@ -1802,6 +1841,7 @@ async function buy(product, btn) {
       const tp = window.TossPayments(shopInfo.clientKey);
       const payment = tp.payment({ customerKey: order.customerKey });
       store.set('pendingOrder', order.orderId);
+      saveReturn('pay');
       await payment.requestPayment({
         method: 'CARD',
         amount: { currency: 'KRW', value: order.amount },
@@ -2790,6 +2830,7 @@ requestAnimationFrame(frame);
     /* 저장 불가 */
   }
   if (!auto) return;
+  wzQuick = true; // 단계 화면을 건너뛰고 지난 모습 그대로 바로 발권
   $('board-form').requestSubmit();
   const iv = setInterval(() => {
     if (state.screen === 'ticket') {
