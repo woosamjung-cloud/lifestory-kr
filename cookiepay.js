@@ -22,7 +22,11 @@ export const cpSandbox = () => String(process.env.COOKIEPAY_ENV || 'sandbox').to
 export const cpBase = () => (cpSandbox() ? 'https://sandbox.cookiepayments.com' : 'https://www.cookiepayments.com');
 const cpId = () => (cpSandbox() ? process.env.COOKIEPAY_SANDBOX_API_ID : process.env.COOKIEPAY_API_ID) || '';
 const cpKey = () => (cpSandbox() ? process.env.COOKIEPAY_SANDBOX_SECRET : process.env.COOKIEPAY_SECRET) || '';
-export const cpReady = () => !!(cpId() && cpKey());
+// 안전장치: 퍼스널멘토와 같은 계정이라 결제 완료 통지가 퍼멘 서버로 가서, 퍼멘 매출·슬랙에 섞이고
+// 퍼멘 학부모에게 엉뚱한 결제 문자가 갈 위험이 있음 (퍼멘 개발팀장 확인, 2026-12-07).
+// 통지 문제가 해결됐다고 대표님이 확인하고 COOKIEPAY_NOTI_OK=yes 를 넣기 전에는 쿠키페이 결제를 켜지 않음.
+export const cpNotiOk = () => String(process.env.COOKIEPAY_NOTI_OK || '').toLowerCase() === 'yes';
+export const cpReady = () => !!(cpId() && cpKey()) && cpNotiOk();
 /** 화면에 알려 줄 값 (연동 ID는 결제창 스크립트에 원래 들어가는 공개 값, 연동키는 절대 보내지 않음) */
 export const cpPublic = () => (cpReady() ? { apiId: cpId(), base: cpBase(), sandbox: cpSandbox() } : null);
 export const cpApiId = () => cpId();

@@ -11,6 +11,7 @@ test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르�
   process.env.COOKIEPAY_ENV = 'sandbox';
   process.env.COOKIEPAY_SANDBOX_API_ID = 'testid';
   process.env.COOKIEPAY_SANDBOX_SECRET = 'testkey';
+  process.env.COOKIEPAY_NOTI_OK = 'yes';
   const realFetch = globalThis.fetch;
   let paidAmount = 0;
   const calls = [];
@@ -20,6 +21,10 @@ test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르�
     return { status: 200, text: async () => JSON.stringify(body) };
   };
   try {
+    const cp = await import('../cookiepay.js');
+    delete process.env.COOKIEPAY_NOTI_OK;
+    assert.equal(cp.cpReady(), false, '통지 문제 확인 전에는 쿠키페이 결제를 켜지 않음');
+    process.env.COOKIEPAY_NOTI_OK = 'yes';
     const shop = await import('../shop.js');
     shop.initShop(fs.mkdtempSync(path.join(os.tmpdir(), 'cp-')));
     assert.equal(shop.shopMode(), 'live');
@@ -53,6 +58,6 @@ test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르�
     assert.equal(shop.wallet(v).coins, before);
   } finally {
     globalThis.fetch = realFetch;
-    for (const k of ['SHOP_MODE', 'FIREBASE_SERVICE_ACCOUNT', 'COOKIEPAY_ENV', 'COOKIEPAY_SANDBOX_API_ID', 'COOKIEPAY_SANDBOX_SECRET']) delete process.env[k];
+    for (const k of ['SHOP_MODE', 'FIREBASE_SERVICE_ACCOUNT', 'COOKIEPAY_ENV', 'COOKIEPAY_SANDBOX_API_ID', 'COOKIEPAY_SANDBOX_SECRET', 'COOKIEPAY_NOTI_OK']) delete process.env[k];
   }
 });
