@@ -41,6 +41,13 @@ function newCanvas() {
 }
 
 // 좌석 번호 → "3호차 17번"
+// 카드·공유에 적는 사이트 주소: 예전 주소(onrender.com)로 들어와도 대표 도메인으로
+export const SITE_HOST = 'theblanketexpress.com';
+export function siteHost() {
+  const h = typeof location !== 'undefined' ? location.host : '';
+  return /(^|\.)onrender\.com$/.test(h) || h === 'www.' + SITE_HOST ? SITE_HOST : h;
+}
+
 export function seatLabel(seat, fallbackSeed = 0) {
   const n = seat != null ? seat : Math.abs(fallbackSeed) % 400;
   return `${Math.floor(n / 40) + 1}호차 ${(n % 40) + 1}번`;
@@ -209,7 +216,7 @@ export async function makeTicket({ name, char, color, hair = 0, pet = 0, event, 
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.textAlign = 'center';
   ctx.font = `30px ${FONT}`;
-  ctx.fillText(location.host || '이불 밖은 추우니까', W / 2, H - 80);
+  ctx.fillText(siteHost() || '이불 밖은 추우니까', W / 2, H - 80);
   return c;
 }
 
@@ -283,7 +290,7 @@ export async function makeProofCard({ sceneCanvas, event, name, witnesses, wish,
   ctx.shadowBlur = 10;
   ctx.fillText(`이불 밖은 추우니까${name ? ` · ${name}` : ''}`, W / 2, H - 110);
   ctx.font = `26px ${FONT}`;
-  ctx.fillText(location.host || '', W / 2, H - 65);
+  ctx.fillText(siteHost(), W / 2, H - 65);
   return c;
 }
 
@@ -363,7 +370,7 @@ export async function makeHomeCard({ sceneCanvas, event, name, stayMin, wishes =
   ctx.font = `30px ${TITLE}`;
   ctx.fillText(`이불 밖은 추우니까${name ? ` · ${name}` : ''}`, W / 2, H - 70);
   ctx.font = `24px ${FONT}`;
-  ctx.fillText(location.host || '', W / 2, H - 32);
+  ctx.fillText(siteHost(), W / 2, H - 32);
   return c;
 }
 

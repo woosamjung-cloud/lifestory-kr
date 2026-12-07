@@ -16,7 +16,7 @@ import { renderRouteMap, REGIONS, PLANNED, km, travelMode, MODE_ICON } from './r
 import { loadGoogleMaps, renderGoogleRoute } from './googlemap.js';
 import { CHAR_LIST, BLANKETS, HAIRS, PETS, renderPortrait, renderPetPortrait } from './characters.js';
 import { Net } from './net.js';
-import { makeTicket, makeProofCard, makeHomeCard, downloadCanvas, shareImage } from './cards.js';
+import { makeTicket, makeProofCard, makeHomeCard, downloadCanvas, shareImage, siteHost } from './cards.js';
 import { todayLine, loadDays, recordDay, dayStats } from './daily.js';
 import { t, tOr, getLang, setLang, applyI18n, startAutoTranslate, LANGS, L } from './i18n.js';
 import { COUNTRIES, DESTINATIONS } from './countries.js';
@@ -1245,7 +1245,7 @@ $('act-card').addEventListener('click', async () => {
 let cardCanvas = null;
 $('card-close').addEventListener('click', () => $('card').close());
 const CARD_FILE = 'haedoji-card.png';
-const shareUrl = () => `${location.origin}/`;
+const shareUrl = () => (siteHost() === location.host ? `${location.origin}/` : `https://${siteHost()}/`); // 예전 주소로 들어와도 대표 도메인으로 공유
 const shareText = () => {
   const ev = state.event;
   const what = ev && PLACES[ev.place].kind === 'sunset' ? '노을' : '해돋이';
