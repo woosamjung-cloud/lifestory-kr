@@ -155,6 +155,7 @@ const net = new Net({
   onWho(m) {
     const t = document.querySelector(`#person-menu .pm-nick[data-seat="${m.seat}"]`);
     if (t) t.textContent = (m.nick ? `🙂 ${m.nick}` : '🙂 이름 없는 여행자') + repText(m.rep, true);
+    fillProfile(m);
   },
   onNickOk(m) {
     if (m.error) return toast(m.error);
@@ -2136,14 +2137,13 @@ canvasEl.addEventListener('pointerup', (e) => {
     // 가까이 앉은 사람 머리 위 노란 💬 → 대화 (한마디·수다톡)
     const chip = scene.talkChipAt(wx, e.clientY);
     if (chip) return openPersonMenu(chip, e.clientX, e.clientY);
-    // 다른 사람을 누르면 하트 (거리와 상관없이, 그쪽으로 걸어가지 않음)
+    // 사람·포근이를 누르면 프로필 카드 (하트 보내기 · 말 걸기). 누른다고 걸어가지 않음
     // 몸을 정확히 누르면 옆 화로보다 사람이 먼저
     const who = scene.personAt(wx, e.clientY);
-    if (who && who.d < Math.max(26, who.slot.s * 0.55)) return tapHeart(who);
+    if (who && who.d < Math.max(26, who.slot.s * 0.55)) return openProfile(who);
     if (scene.nearFire(wx, e.clientY)) return addWood();
-    // AI 친구 포근이를 누르면 이야기
-    if (buddy && scene.buddyAt(wx, e.clientY)) return buddy.open();
-    if (who) return tapHeart(who);
+    if (buddy && scene.buddyAt(wx, e.clientY)) return openProfile({ buddy: true });
+    if (who) return openProfile(who);
     const pos = scene.screenToPos(wx, e.clientY);
     if (!pos) return;
     if (scene.selfStanding) return toast('자리에 앉은 뒤에 움직일 수 있어요');
@@ -2194,14 +2194,147 @@ canvasEl.addEventListener('pointerup', (e) => {
 canvasEl.addEventListener('pointercancel', () => (pdown = null));
 
 let lastHeartAt = 0;
-// ---------- 다른 사람: 누르면 하트, 옆에 앉으면 노란 💬 로 대화 ----------
-function tapHeart(who) {
-  if (state.netStatus !== 'online' || state.seat == null) return toast('자리에 앉은 뒤에 하트를 보낼 수 있어요');
-  if (!store.get('heartHint', false)) {
-    store.set('heartHint', true);
-    toast('❤️ 하트를 건넸어요. 옆에 가서 앉으면 노란 💬 불이 켜지고 이야기할 수 있어요');
+// ---------- 사람·포근이 프로필 카드: 누구인지 + 받은 하트·공감 + 하트 보내기 · 말 걸기 ----------
+// 말 걸기: 옆에 앉아 있으면 바로, 멀면 옆으로 걸어가 앉은 뒤 이어서
+let profileWho = null;
+function profileCard() {
+  const box = $('person-menu');
+  box.innerHTML = '';
+  box.className = 'person-menu profile-card';
+  return box;
+}
+function statChip(icon, label, val, key) {
+  const d = document.createElement('div');
+  d.className = 'pf-stat';
+  d.innerHTML = '<b></b><span></span>';
+  d.querySelector('b').textContent = `${icon} ${val}`;
+  d.querySelector('span').textContent = label;
+  if (key) d.dataset.k = key;
+  return d;
+}
+function openProfile(who) {
+  if (state.netStatus !== 'online' || state.seat == null) return toast('자리에 앉은 뒤에 할 수 있어요');
+  profileWho = who;
+  const box = profileCard();
+  const head = document.createElement('div');
+  head.className = 'pf-head';
+  const cv = document.createElement('canvas');
+  cv.className = 'pf-face';
+  cv.width = cv.height = 128;
+  const txt = document.createElement('div');
+  txt.className = 'pf-txt';
+  const nm = document.createElement('div');
+  nm.className = 'pf-name';
+  const sub = document.createElement('div');
+  sub.className = 'pf-sub';
+  txt.append(nm, sub);
+  const x = document.createElement('button');
+  x.className = 'pf-x';
+  x.type = 'button';
+  x.textContent = '✕';
+  x.setAttribute('aria-label', '닫기');
+  x.addEventListener('click', closePersonMenu);
+  head.append(cv, txt, x);
+  const stats = document.createElement('div');
+  stats.className = 'pf-stats';
+  const acts = document.createElement('div');
+  acts.className = 'pf-acts';
+  const heart = document.createElement('button');
+  heart.className = 'pf-heart';
+  heart.textContent = '❤️ 하트 보내기';
+  const talk = document.createElement('button');
+  talk.className = 'pf-talk';
+  talk.textContent = '💬 말 걸기';
+  acts.append(heart, talk);
+  box.append(head, stats, acts);
+  if (who.buddy) {
+    const b = scene.buddy || {};
+    renderPortrait(cv, b.char || 'beanie', b.color ?? 0, b.hair ?? null);
+    nm.textContent = `🧸 ${b.name || '포근이'}`;
+    sub.textContent = 'AI 시인 · 은유로 마음을 비추는 바닷가 시인';
+    const given = store.get('buddyHearts', 0);
+    stats.append(statChip('❤️', '내가 준 하트', given, 'h'), statChip('🌙', '언제나', '이 바닷가에'), statChip('🤖', '사람이 아니에요', 'AI'));
+    heart.addEventListener('click', () => {
+      const n = store.get('buddyHearts', 0) + 1;
+      store.set('buddyHearts', n);
+      scene.heartFrom(scene.mySlot, scene.buddySlot, false, true);
+      const s = stats.querySelector('[data-k="h"] b');
+      if (s) s.textContent = `❤️ ${n}`;
+      const THANKS = ['고마워, 마음에 작은 불씨가 켜졌어 ☺️', '하트가 파도처럼 밀려왔네. 고마워', '덕분에 오늘 밤이 조금 더 따뜻해', '받은 마음, 모닥불 옆에 잘 놓아 둘게'];
+      scene.bubbleAt(scene.buddySlot, THANKS[n % THANKS.length]);
+    });
+    talk.addEventListener('click', () => {
+      closePersonMenu();
+      if (scene.buddyNear()) return buddy.open();
+      walkBeside(scene.besideBuddy(), () => buddy.open());
+    });
+  } else {
+    const p = scene.people.find((q) => q.seat === who.seat) || {};
+    renderPortrait(cv, p.char || 'blanket', p.color ?? 0, p.hair ?? null, p.pet || 0);
+    nm.className = 'pf-name pm-nick';
+    nm.dataset.seat = who.seat;
+    nm.textContent = '🙂 …';
+    const near = scene.isNear(who.slot) && !scene.selfUp && !p.up;
+    sub.textContent = near ? '🔆 옆에 앉아 있어요 · 바로 이야기할 수 있어요' : p.up ? '🚶 산책 중이에요' : '🌊 조금 떨어져 앉아 있어요';
+    stats.append(statChip('❤️', '받은 하트', '…', 'h'), statChip('👍', '공감', '…', 'u'), statChip('🗨️', '수다톡 평판', '…', 'r'));
+    net.who(who.seat);
+    heart.addEventListener('click', () => {
+      if (sendHeart(who) === false) return;
+      const s = stats.querySelector('[data-k="h"] b');
+      const n = parseInt((s && s.textContent.replace(/\D/g, '')) || '0', 10);
+      if (s && !Number.isNaN(n)) s.textContent = `❤️ ${n + 1}`;
+      heart.classList.remove('pop');
+      void heart.offsetWidth;
+      heart.classList.add('pop');
+    });
+    talk.addEventListener('click', () => {
+      closePersonMenu();
+      if (scene.isNear(who.slot) && !scene.selfUp) return openPersonMenu(who, innerWidth / 2, innerHeight * 0.62);
+      const sl = who.slot;
+      const right = sl.x + sl.s * 1.5 < scene.WW * 0.97;
+      walkBeside(scene.screenToPos(sl.x + sl.s * (right ? 1.5 : -1.5), sl.y), () => {
+        const fresh = scene.personAt(sl.x, sl.y - sl.s * 0.5) || who;
+        if (scene.isNear(fresh.slot)) openPersonMenu(fresh, innerWidth / 2, innerHeight * 0.62);
+        else toast('👣 조금 더 가까이 가서 앉아 주세요');
+      });
+    });
   }
-  sendHeart(who);
+  box.hidden = false;
+  box.style.left = '';
+  box.style.top = '';
+}
+function fillProfile(m) {
+  if (!profileWho || profileWho.buddy || profileWho.seat !== m.seat || $('person-menu').hidden) return;
+  const box = $('person-menu');
+  const set = (k, v) => {
+    const b = box.querySelector(`.pf-stat[data-k="${k}"] b`);
+    if (b) b.textContent = v;
+  };
+  const r = m.rep || { up: 0, down: 0 };
+  set('h', `❤️ ${(m.hearts || 0).toLocaleString('ko-KR')}`);
+  set('u', `👍 ${r.up || 0}`);
+  const total = (r.up || 0) + (r.down || 0);
+  set('r', total ? `${Math.round(((r.up || 0) / total) * 100)}%` : '🌱 새 얼굴');
+}
+// 옆 자리로 걸어가서 앉은 뒤 할 일
+function walkBeside(pos, then) {
+  if (!pos) return;
+  if (scene.selfStanding) return toast('자리에 앉은 뒤에 움직일 수 있어요');
+  scene.walkSelf(pos[0], pos[1]);
+  net.move(pos[0], pos[1]);
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    const me = scene.mySlot;
+    if (Date.now() - t0 > 15000) return clearInterval(iv);
+    if (me && me.walking) return;
+    if (Date.now() - t0 < 300) return;
+    clearInterval(iv);
+    scene.selfUp = false;
+    scene.sitHintUntil = 0;
+    net.sit();
+    ambience.sit(state.event && PLACES[state.event.place].scenery === 'deck' ? 'deck' : 'sand');
+    setTimeout(then, 700);
+  }, 150);
 }
 // 처음 누군가 옆에 앉게 되면 한 번 알려 줌
 scene.onTalkable = () => {
@@ -2212,6 +2345,7 @@ scene.onTalkable = () => {
 const talked = new Map(); // 자리 번호 → 한마디를 주고받은 시각
 function closePersonMenu() {
   $('person-menu').hidden = true;
+  profileWho = null;
 }
 function openPersonMenu(who, x, y) {
   if (state.netStatus !== 'online' || state.seat == null) return toast('자리에 앉은 뒤에 할 수 있어요');
@@ -2221,6 +2355,7 @@ function openPersonMenu(who, x, y) {
   }
   const box = $('person-menu');
   box.innerHTML = '';
+  box.className = 'person-menu profile-card'; // 프로필 카드와 같은 자리·모양 (아래쪽 시트)
   const title = document.createElement('div');
   title.className = 'pm-title pm-nick';
   title.textContent = '옆에 앉은 사람';
@@ -2373,9 +2508,12 @@ $('talk-report').addEventListener('click', () => {
 });
 
 function sendHeart(who) {
-  if (state.netStatus !== 'online' || state.seat == null) return toast('자리에 앉은 뒤에 하트를 보낼 수 있어요');
+  if (state.netStatus !== 'online' || state.seat == null) {
+    toast('자리에 앉은 뒤에 하트를 보낼 수 있어요');
+    return false;
+  }
   const now = Date.now();
-  if (now - lastHeartAt < 1500) return;
+  if (now - lastHeartAt < 1500) return false;
   lastHeartAt = now;
   scene.heartFrom(scene.mySlot, who.slot, false, true);
   net.heart(who.seat);

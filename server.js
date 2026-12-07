@@ -534,11 +534,12 @@ function handle(c, msg) {
       return;
     }
     case 'who': {
-      // 가까이 온 사람을 눌렀을 때 그 사람 별명
+      // 사람을 눌렀을 때 프로필 카드: 별명, 받은 하트, 수다톡 공감(👍·👎)
       const to = Number(msg.seat);
       const room = rooms[c.room];
       if (c.seat == null || !Number.isInteger(to) || !room || !room.seats[to]) return;
-      send(c.ws, { t: 'who', seat: to, nick: room.seats[to].nick || '', rep: shop.rep(room.seats[to].visitor) });
+      const tv = room.seats[to].visitor;
+      send(c.ws, { t: 'who', seat: to, nick: room.seats[to].nick || '', rep: shop.rep(tv), hearts: shop.wallet(tv).hearts.received });
       return;
     }
     case 'hello': {

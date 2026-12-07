@@ -875,7 +875,7 @@ html[lang="en"] #home-title { font-weight: 250; line-height: 1.35; }
 .tk-line.sys { align-self: center; max-width: 100%; background: transparent; color: var(--muted); font-size: 12px; text-align: center; }
 .tk-form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
 .tk-form input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line); background: #fff; }
-.person-menu .pm-talk { background: #fff3e4; }
+.person-menu .pm-talk { background: #fff1c9; border-color: #f0cf6a; color: #6b4a10; }
 
 
 /* 편도·왕복 승차권 고르기 */
@@ -1082,3 +1082,28 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .bb-slide.soon .ad-live { color: #ffe1a8; font-weight: 500; font-size: 12.5px; }
 .bb-dots { flex-wrap: wrap; }
 .bb-dot { padding: 4px 10px; }
+
+/* 사람·포근이 프로필 카드 (아래쪽 시트): 얼굴 · 이름 · 지표 · 하트 보내기 / 말 걸기 */
+.person-menu.profile-card {
+  left: 50% !important; top: auto !important; transform: translateX(-50%);
+  bottom: calc(150px + env(safe-area-inset-bottom)); width: min(92vw, 360px);
+  padding: 12px; gap: 10px; border-radius: 20px;
+  animation: pf-in 0.22s ease-out;
+}
+@keyframes pf-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.pf-head { display: flex; align-items: center; gap: 10px; }
+.pf-face { width: 56px; height: 56px; border-radius: 50%; flex: none; background: var(--paper-2); box-shadow: 0 0 0 2px var(--line); }
+.pf-txt { flex: 1; min-width: 0; }
+.pf-name { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 !important; }
+.pf-sub { font-size: 12.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.person-menu .pf-x { flex: none; width: 34px; height: 34px; padding: 0; text-align: center; border-radius: 50%; font-size: 15px; }
+.pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pf-stat { background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 4px; text-align: center; }
+.pf-stat b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-stat span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.pf-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.person-menu .pf-acts button { text-align: center; font-weight: 700; font-size: 15px; min-height: 46px; }
+.person-menu .pf-heart { background: #ffe3e6; border-color: #f2a3ad; color: #8a2a36; }
+.person-menu .pf-talk { background: #fff1c9; border-color: #f0cf6a; color: #6b4a10; }
+.pf-heart.pop { animation: pf-pop 0.35s ease-out; }
+@keyframes pf-pop { 40% { transform: scale(1.08); } }

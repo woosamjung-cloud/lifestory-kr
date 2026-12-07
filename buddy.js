@@ -216,7 +216,7 @@ export async function buddyReply(body) {
 손님 이야기는 지금 눈앞에 보이는 것에서 시작될 때가 많아. "보여?", "저거 봐", "예쁘다"처럼 말하면 위 화면 정보에서 콕 집어 같이 보는 친구처럼 반응해. 보이지 않는 걸 지어내지 마. 이번 손님 말은 ${last.length}자${/[가-힣]/.test(last) && !/(요|니다|세요|죠|까)[.!?~ㅎㅋ\s]*$/.test(last) ? ', 반말이야 → 너도 반말로' : ''}. 대답은 ${replyLimit(last)}자 안쪽으로.`;
       const res = await client.messages.create({
         model: MODEL,
-        max_tokens: 500, // 말풍선이라 짧게
+        max_tokens: 2000, // 대답은 짧지만 생각 단계가 이 안에서 쓰임 (500이면 생각하다 끊겨 빈 대답이 됐음)
         output_config: { effort: 'low' }, // 짧은 단답 대화라 빠르게
         // 생각 단계는 켜 둠(기본): 말 밑의 마음(감성 포인트)을 읽게. effort low라 짧게만 생각함
         // 설명문은 모든 손님이 같으니 캐시 (다시 읽을 땐 입력 요금의 1/10)
@@ -229,10 +229,7 @@ export async function buddyReply(body) {
         // 실제 비용 (Haiku 5.5: 입력 $0.10, 출력 $0.50 / 100만 토큰, 캐시 읽기 0.1배, 캐시 쓰기 1.25배)
         costToday += ((u.input_tokens || 0) * 0.1 + (u.cache_read_input_tokens || 0) * 0.01 + (u.cache_creation_input_tokens || 0) * 0.125 + (u.output_tokens || 0) * 0.5) / 1e6;
       }
-      if (validVisitor(visitor) && res.usage) {
-        q(visitor).used += 1;
-        quotaDirty = true;
-      }
+
       if (res.stop_reason !== 'refusal') {
         reply = res.content
           .filter((b) => b.type === 'text')
@@ -240,6 +237,11 @@ export async function buddyReply(body) {
           .join('')
           .trim();
         ai = !!reply;
+      }
+      // 이야기 횟수는 실제로 AI가 대답했을 때만 셈
+      if (ai && validVisitor(visitor)) {
+        q(visitor).used += 1;
+        quotaDirty = true;
       }
     } catch (err) {
       console.error('포근이 대답 오류:', err && (err.status || err.message));
