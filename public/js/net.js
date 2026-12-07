@@ -80,6 +80,7 @@ export class Net {
       else if ((m.t === 'sayok' || m.t === 'sayno') && this.h.onSayResult) this.h.onSayResult(m);
       else if (m.t === 'whisper' && this.h.onWhisper) this.h.onWhisper(m);
       else if (m.t === 'who' && this.h.onWho) this.h.onWho(m);
+      else if (m.t === 'profileok' && this.h.onProfile) this.h.onProfile(m);
       else if (m.t === 'nickok' && this.h.onNickOk) this.h.onNickOk(m);
       else if (m.t.startsWith('talk') && this.h.onTalk) this.h.onTalk(m);
       else if ((m.t === 'labels' || m.t === 'label') && this.h.onLabels) this.h.onLabels(m.map || {}, m.t === 'labels');
@@ -163,6 +164,11 @@ export class Net {
 
   who(seat) {
     this.send({ t: 'who', seat });
+  }
+
+  // 내 프로필 사진 보여주기 · 내 계정 링크
+  profile(photoOn, link) {
+    this.send({ t: 'profile', photoOn: !!photoOn, link: String(link || '').slice(0, 200) });
   }
 
   // 별명·친구 이름·이름표 보이기 (petName, tag는 생략 가능)

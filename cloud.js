@@ -209,5 +209,5 @@ export async function verifyFirebaseToken(idToken) {
   if (t.email && t.email_verified === false && provider !== 'password') return null;
   // 같은 이메일이면 기존 이메일 로그인 계정과 이어짐
   const key = t.email ? String(t.email).toLowerCase() : `${t.uid}:${provider}`;
-  return { key, email: t.email || null, nick: t.name || '' };
+  return { key, email: t.email || null, nick: t.name || '', photo: t.picture || null };
 }

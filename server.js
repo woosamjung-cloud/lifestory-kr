@@ -539,7 +539,14 @@ function handle(c, msg) {
       const room = rooms[c.room];
       if (c.seat == null || !Number.isInteger(to) || !room || !room.seats[to]) return;
       const tv = room.seats[to].visitor;
-      send(c.ws, { t: 'who', seat: to, nick: room.seats[to].nick || '', rep: shop.rep(tv), hearts: shop.wallet(tv).hearts.received });
+      send(c.ws, { t: 'who', seat: to, nick: room.seats[to].nick || '', rep: shop.rep(tv), hearts: shop.wallet(tv).hearts.received, ...shop.publicProfile(tv) });
+      return;
+    }
+    case 'profile': {
+      // 내 프로필 사진 보여주기 · 내 계정 링크 (로그인한 사람만)
+      if (!c.visitor) return;
+      const r = shop.setProfile(c.visitor, { photoOn: msg.photoOn === true, link: typeof msg.link === 'string' ? msg.link : '' });
+      send(c.ws, { t: 'profileok', error: r.error || null, wallet: r.wallet || null });
       return;
     }
     case 'hello': {

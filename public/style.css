@@ -151,7 +151,7 @@ h3 { font-size: 32px; }
 
 /* 입력 */
 .field-label { display: block; font-size: 15px; margin: 14px 0 8px; }
-#nick, #petname, #nick-input, textarea {
+#nick, #petname, #nick-input, #nick-link, #nick-pet, textarea {
   width: 100%;
   border: 2px solid var(--line);
   background: var(--paper-2);
@@ -160,7 +160,7 @@ h3 { font-size: 32px; }
   font-size: 16px;
   outline: none;
 }
-#nick:focus, #petname:focus, textarea:focus { border-color: var(--accent); }
+#nick:focus, #petname:focus, #nick-input:focus, #nick-link:focus, #nick-pet:focus, textarea:focus { border-color: var(--accent); }
 textarea { resize: none; line-height: 1.5; }
 
 /* 3단계: 로그인 계정 (계정 이름을 별명으로 쓸지, 따로 정할지) */
@@ -1107,3 +1107,11 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .person-menu .pf-talk { background: #fff1c9; border-color: #f0cf6a; color: #6b4a10; }
 .pf-heart.pop { animation: pf-pop 0.35s ease-out; }
 @keyframes pf-pop { 40% { transform: scale(1.08); } }
+
+/* 프로필 사진 · 내 계정 링크 */
+img.pf-face { object-fit: cover; }
+.pf-link { display: block; margin: 8px 0 2px; padding: 8px 12px; border-radius: 12px; background: var(--paper-2); color: var(--ink); text-decoration: none; font-size: 14px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 0 0 1px var(--line); }
+.pf-link:active { transform: scale(0.98); }
+.nick-photo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; }
+#nick-link { margin-top: 6px; }
+#nick-link:disabled, #nick-photo:disabled + * { opacity: 0.55; }

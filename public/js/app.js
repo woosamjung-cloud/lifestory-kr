@@ -152,6 +152,11 @@ const net = new Net({
   onWallet(w) {
     setWallet(w);
   },
+  onProfile(m) {
+    if (m.error) return toast(`🙂 ${m.error}`);
+    setWallet(m.wallet);
+    toast('🙂 프로필 카드를 바꿨어요');
+  },
   onWho(m) {
     const t = document.querySelector(`#person-menu .pm-nick[data-seat="${m.seat}"]`);
     if (t) t.textContent = (m.nick ? `🙂 ${m.nick}` : '🙂 이름 없는 여행자') + repText(m.rep, true);
@@ -2315,6 +2320,36 @@ function fillProfile(m) {
   set('u', `👍 ${r.up || 0}`);
   const total = (r.up || 0) + (r.down || 0);
   set('r', total ? `${Math.round(((r.up || 0) / total) * 100)}%` : '🌱 새 얼굴');
+  // 본인이 켠 경우에만 오는 구글·카카오 프로필 사진 (안 열리면 그림 얼굴 그대로)
+  const cv = box.querySelector('canvas.pf-face');
+  if (m.photo && cv && /^https:\/\//.test(m.photo)) {
+    const img = new Image();
+    img.className = 'pf-face pf-photo';
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => cv.isConnected && cv.replaceWith(img);
+    img.src = m.photo;
+  }
+  // 그 사람이 넣은 내 계정 링크 하나
+  if (m.link && /^https:\/\//.test(m.link) && !box.querySelector('.pf-link')) {
+    let host = '';
+    try {
+      host = new URL(m.link).hostname.replace(/^www\./, '');
+    } catch {
+      return;
+    }
+    const a = document.createElement('a');
+    a.className = 'pf-link';
+    a.href = m.link;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer nofollow';
+    a.textContent = `🔗 ${host}${new URL(m.link).pathname.slice(0, 24)}`;
+    a.addEventListener('click', (e) => {
+      if (!confirm(`이불특급열차 밖의 페이지로 나가요.\n${host}\n\n모르는 사람이 보낸 링크에서는 개인정보·돈 이야기를 조심하세요.`)) e.preventDefault();
+    });
+    const stats = box.querySelector('.pf-stats');
+    if (stats) stats.after(a);
+  }
 }
 // 옆 자리로 걸어가서 앉은 뒤 할 일
 function walkBeside(pos, then) {
@@ -2914,6 +2949,15 @@ $('menu-nick').addEventListener('click', () => {
   $('nick-pet-wrap').hidden = !state.profile.pet;
   $('nick-tag').checked = !!state.profile.tag;
   $('nick-see').checked = scene.showTags;
+  const w = myWallet || {};
+  const signed = !!w.email;
+  $('nick-prof-lock').textContent = signed ? `· ${w.email}` : '(로그인하면 쓸 수 있어요)';
+  $('nick-photo').disabled = !signed || !w.photo;
+  $('nick-photo').checked = !!w.photoOn;
+  $('nick-photo-img').hidden = !w.photo;
+  if (w.photo) $('nick-photo-img').src = w.photo;
+  $('nick-link').disabled = !signed;
+  $('nick-link').value = w.link || '';
   $('nickdlg').showModal();
 });
 $('nick-form').addEventListener('submit', (e) => {
@@ -2934,6 +2978,8 @@ $('nick-form').addEventListener('submit', (e) => {
   $('tag-on').checked = tag;
   if (scene.self) Object.assign(scene.self, { name: v, petName: pn, tag });
   net.nick(v, pn, tag);
+  const w = myWallet || {};
+  if (w.email && ($('nick-photo').checked !== !!w.photoOn || $('nick-link').value.trim() !== (w.link || ''))) net.profile($('nick-photo').checked, $('nick-link').value.trim());
   if (state.netStatus !== 'online') toast(v ? `🙂 별명을 "${v}"(으)로 바꿨어요` : '🙂 별명을 지웠어요');
 });
 $('music-close').addEventListener('click', () => $('musicdlg').close());

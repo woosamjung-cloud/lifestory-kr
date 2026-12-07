@@ -180,6 +180,9 @@ export function wallet(visitor) {
     hearts: { received: a ? a.heartsIn || 0 : 0, given: a ? a.heartsOut || 0 : 0 },
     email: a && a.email ? whoText(a) : null, // 로그인한 계정 (이메일은 가려서, 소셜은 프로필 이름으로)
     nick: a && a.email && a.nick ? String(a.nick).slice(0, 10) : null, // 계정 프로필 이름 (별명으로 쓸지 고를 수 있게)
+    photo: a && a.email && a.photo ? a.photo : null, // 구글·카카오 프로필 사진 (내 설정 화면에만)
+    photoOn: !!(a && a.photoOn),
+    link: a && a.email && a.link ? a.link : '',
   };
 }
 
@@ -519,9 +522,9 @@ function mergeInto(target, source) {
   dirty = true;
 }
 // 소셜 로그인으로 받은 사람: 이메일(없으면 '카카오:번호' 같은 고유 키)과 별명으로 로그인 토큰을 만듦
-export function socialToken({ key, email, nick, visitor }) {
+export function socialToken({ key, email, nick, photo, visitor }) {
   const token = crypto.randomBytes(24).toString('hex');
-  db.tokens[token] = { email: key, realEmail: email || null, nick: nick || '', visitor, exp: Date.now() + LOGIN_TTL };
+  db.tokens[token] = { email: key, realEmail: email || null, nick: nick || '', photo: cleanPhoto(photo), visitor, exp: Date.now() + LOGIN_TTL };
   dirty = true;
   return token;
 }
@@ -543,7 +546,57 @@ export function loginVerify(token, visitor) {
   saveShop(true);
   const shown = t.realEmail || t.email;
   if (t.nick) account(u.visitor).nick = t.nick;
+  if (t.photo) account(u.visitor).photo = t.photo;
   return { visitor: u.visitor, email: maskEmail(shown), nick: t.nick || account(u.visitor).nick || '', wallet: wallet(u.visitor) };
+}
+
+// ---------- 프로필 사진 · 내 계정 링크 ----------
+// 사진: 구글·카카오·네이버가 준 https 주소만, 본인이 '보여주기'를 켰을 때만 다른 사람에게 보임
+const PHOTO_HOSTS = ['googleusercontent.com', 'kakaocdn.net', 'pstatic.net'];
+// 링크: 내 SNS 계정 하나만 (모르는 사이트·오픈채팅·단축 주소는 막음 — 낯선 사람을 밖으로 끌어내는 길이 되지 않게)
+const LINK_HOSTS = ['instagram.com', 'threads.net', 'threads.com', 'x.com', 'twitter.com', 'youtube.com', 'tiktok.com', 'facebook.com', 'blog.naver.com', 'brunch.co.kr', 'linkedin.com', 'github.com', 'pinterest.com'];
+const hostIn = (h, list) => list.some((d) => h === d || h.endsWith(`.${d}`));
+export function cleanPhoto(url) {
+  try {
+    const u = new URL(String(url || ''));
+    if (u.protocol === 'http:' && hostIn(u.hostname.toLowerCase(), ['kakaocdn.net'])) u.protocol = 'https:'; // 카카오는 http 주소로 줄 때가 있음
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || String(url).length > 600) return null;
+    return hostIn(u.hostname.toLowerCase(), PHOTO_HOSTS) ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+export function cleanLink(url) {
+  let v = String(url || '').trim();
+  if (!v) return '';
+  if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
+  try {
+    const u = new URL(v);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || v.length > 200) return null;
+    const h = u.hostname.toLowerCase();
+    if (!hostIn(h, LINK_HOSTS) || h === 'open.kakao.com') return null;
+    if (u.pathname.length < 2) return null; // 사이트 첫 화면이 아니라 '내 계정' 주소여야 함
+    u.hash = '';
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+export function setProfile(visitor, { photoOn, link }) {
+  const a = account(visitor, false);
+  if (!a || !a.email) return { error: '로그인한 뒤에 사진과 링크를 보여줄 수 있어요' };
+  const l = cleanLink(link);
+  if (l === null) return { error: '인스타그램·스레드·X·유튜브·틱톡·페이스북·네이버 블로그·브런치·링크드인·깃허브·핀터레스트의 내 계정 주소만 넣을 수 있어요' };
+  a.photoOn = !!photoOn && !!a.photo;
+  a.link = l;
+  dirty = true;
+  return { ok: true, wallet: wallet(visitor) };
+}
+// 다른 사람이 내 프로필 카드를 열 때 보이는 것
+export function publicProfile(visitor) {
+  const a = account(visitor, false);
+  if (!a || !a.email) return { photo: null, link: '' };
+  return { photo: a.photoOn && a.photo ? a.photo : null, link: a.link || '' };
 }
 
 // ---------- 소셜 로그인 설정 (Render 환경변수에 키를 넣은 곳만 버튼이 보임) ----------
@@ -552,7 +605,7 @@ export function loginVerify(token, visitor) {
 export const OAUTH = {
   kakao: {
     ready: () => !!process.env.KAKAO_REST_KEY,
-    authUrl: (redirect, state) => `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: redirect, response_type: 'code', state, scope: process.env.KAKAO_SCOPE || 'profile_nickname' })}`, // 이메일은 비즈 앱 심사 후 KAKAO_SCOPE=profile_nickname,account_email
+    authUrl: (redirect, state) => `https://kauth.kakao.com/oauth/authorize?${new URLSearchParams({ client_id: process.env.KAKAO_REST_KEY, redirect_uri: redirect, response_type: 'code', state, scope: process.env.KAKAO_SCOPE || 'profile_nickname' })}`, // 사진도 받으려면 카카오 동의항목에서 '프로필 사진'을 켜고 KAKAO_SCOPE=profile_nickname,profile_image / 이메일은 비즈 앱 심사 후 ,account_email 추가
     async profile(code, redirect) {
       const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: process.env.KAKAO_REST_KEY, redirect_uri: redirect, code });
       if (process.env.KAKAO_SECRET) body.set('client_secret', process.env.KAKAO_SECRET);
@@ -560,7 +613,7 @@ export const OAUTH = {
       if (!tk.access_token) throw new Error(`token:${tk.error_code || tk.error || 'none'}`); // 예: KOE010 = Client Secret 필요
       const me = await (await fetch('https://kapi.kakao.com/v2/user/me', { headers: { Authorization: `Bearer ${tk.access_token}` }, signal: AbortSignal.timeout(15000) })).json();
       const acc = me.kakao_account || {};
-      return { key: acc.email || `kakao:${me.id}`, email: acc.email || null, nick: (acc.profile && acc.profile.nickname) || (me.properties && me.properties.nickname) || '' };
+      return { key: acc.email || `kakao:${me.id}`, email: acc.email || null, nick: (acc.profile && acc.profile.nickname) || (me.properties && me.properties.nickname) || '', photo: (acc.profile && !acc.profile.is_default_image && (acc.profile.thumbnail_image_url || acc.profile.profile_image_url)) || null };
     },
   },
   google: {
@@ -572,7 +625,7 @@ export const OAUTH = {
       if (!tk.access_token) throw new Error('google token');
       const me = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tk.access_token}` }, signal: AbortSignal.timeout(15000) })).json();
       if (!me.email) throw new Error('google email');
-      return { key: me.email.toLowerCase(), email: me.email.toLowerCase(), nick: me.given_name || me.name || '' };
+      return { key: me.email.toLowerCase(), email: me.email.toLowerCase(), nick: me.given_name || me.name || '', photo: me.picture || null };
     },
   },
   naver: {
@@ -584,7 +637,7 @@ export const OAUTH = {
       if (!tk.access_token) throw new Error('naver token');
       const me = await (await fetch('https://openapi.naver.com/v1/nid/me', { headers: { Authorization: `Bearer ${tk.access_token}` }, signal: AbortSignal.timeout(15000) })).json();
       const r = me.response || {};
-      return { key: r.email ? r.email.toLowerCase() : `naver:${r.id}`, email: r.email ? r.email.toLowerCase() : null, nick: r.nickname || r.name || '' };
+      return { key: r.email ? r.email.toLowerCase() : `naver:${r.id}`, email: r.email ? r.email.toLowerCase() : null, nick: r.nickname || r.name || '', photo: r.profile_image || null };
     },
   },
 };
