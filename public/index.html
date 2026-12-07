@@ -14,13 +14,13 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png?v=2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <!-- 홈 화면에 추가할 때 보이는 이름 (아이폰은 이 값, 안드로이드는 manifest의 short_name) -->
-  <meta name="apple-mobile-web-app-title" content="이불 밖은 추우니까">
-  <meta name="application-name" content="이불 밖은 추우니까">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="apple-mobile-web-app-title" content="이불특급열차">
+  <meta name="application-name" content="이불특급열차">
+  <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..700&family=Nanum+Brush+Script&family=Playwrite+US+Trad:wght@200..400&display=swap" rel="stylesheet">
@@ -257,6 +257,7 @@
     <div class="sheet ticket-sheet">
       <h2 id="ticket-title">승차권이 나왔어요</h2>
       <img id="ticket-img" alt="이불특급열차 승차권">
+      <button class="btn primary big wide" id="board">탑승하기</button>
       <div class="ticket-share">
         <button class="btn" id="save-ticket">📥 승차권 저장</button>
         <p class="sns-title">친구에게 보내기</p>
@@ -269,7 +270,6 @@
       <button class="sns" data-sns="link" title="링크 복사"><span class="sns-ico link">🔗</span><span>링크 복사</span></button>
     </div>
       </div>
-      <button class="btn primary big wide" id="board">탑승하기</button>
     </div>
   </section>
 

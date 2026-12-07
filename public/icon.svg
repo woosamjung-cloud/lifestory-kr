@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 이불특급열차 앱 아이콘: 밤하늘 · 달 · 분홍 누빔 이불을 덮은 열차 (가운데 80% 안에 그림: 마스커블 안전 영역) -->
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="25%" r="85%">
+      <stop offset="0" stop-color="#34449a"/>
+      <stop offset=".55" stop-color="#1b2658"/>
+      <stop offset="1" stop-color="#0c1230"/>
+    </radialGradient>
+    <pattern id="quilt" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="34" height="34" fill="#f4b6c0"/>
+      <path d="M0 0H34M0 0V34" stroke="#d98799" stroke-width="3"/>
+      <circle cx="0" cy="0" r="3.2" fill="#fff3f5"/>
+    </pattern>
+    <linearGradient id="car" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf1"/>
+      <stop offset="1" stop-color="#e8dcc8"/>
+    </linearGradient>
+    <mask id="moon"><rect width="512" height="512" fill="#fff"/><circle cx="402" cy="118" r="44" fill="#000"/></mask>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <!-- 별 -->
+  <g fill="#fff">
+    <circle cx="96" cy="120" r="3.5"/><circle cx="168" cy="82" r="2.5"/><circle cx="232" cy="134" r="3"/>
+    <circle cx="300" cy="92" r="2.2"/><circle cx="128" cy="190" r="2.2"/><circle cx="420" cy="214" r="2.6"/>
+  </g>
+  <!-- 초승달 -->
+  <circle cx="372" cy="144" r="50" fill="#fff4cf" opacity=".22" filter="url(#glow)" mask="url(#moon)"/>
+  <circle cx="380" cy="136" r="46" fill="#fff4cf" mask="url(#moon)"/>
+  <!-- 언덕 -->
+  <path d="M0 330 Q90 286 180 318 T360 312 T512 300 V512 H0Z" fill="#1f2a5e"/>
+  <!-- 철길 -->
+  <rect x="0" y="392" width="512" height="7" rx="3" fill="#c9b48a"/>
+  <g fill="#5a4a36"><rect x="40" y="399" width="16" height="9"/><rect x="100" y="399" width="16" height="9"/><rect x="160" y="399" width="16" height="9"/><rect x="220" y="399" width="16" height="9"/><rect x="280" y="399" width="16" height="9"/><rect x="340" y="399" width="16" height="9"/><rect x="400" y="399" width="16" height="9"/><rect x="460" y="399" width="16" height="9"/></g>
+  <!-- 앞 불빛 -->
+  <path d="M430 352 L512 318 L512 392 Z" fill="url(#beam)"/>
+  <!-- 열차 몸통 -->
+  <path d="M70 268 H384 Q436 268 440 330 V372 Q440 384 428 384 H82 Q70 384 70 372 Z" fill="url(#car)"/>
+  <!-- 빨간 띠 -->
+  <rect x="70" y="350" width="370" height="13" fill="#b9574e"/>
+  <!-- 창문 (따뜻한 불빛) -->
+  <g fill="#ffd98a">
+    <rect x="96" y="296" width="52" height="38" rx="6"/>
+    <rect x="164" y="296" width="52" height="38" rx="6"/>
+    <rect x="232" y="296" width="52" height="38" rx="6"/>
+    <rect x="300" y="296" width="52" height="38" rx="6"/>
+  </g>
+  <g fill="#ffd98a" opacity=".45" filter="url(#glow)"><rect x="96" y="296" width="256" height="38"/></g>
+  <!-- 운전실 창 -->
+  <path d="M372 296 H398 Q424 298 428 330 H372 Z" fill="#3b4a82"/>
+  <circle cx="430" cy="364" r="7" fill="#fff6c8"/>
+  <!-- 바퀴 -->
+  <g fill="#2a2f45"><circle cx="122" cy="388" r="13"/><circle cx="178" cy="388" r="13"/><circle cx="330" cy="388" r="13"/><circle cx="386" cy="388" r="13"/></g>
+  <!-- 지붕을 덮은 분홍 누빔 이불 (가장자리가 물결처럼 늘어짐) -->
+  <path d="M58 278 Q60 214 130 206 H350 Q412 208 418 262
+           Q404 286 388 268 Q372 292 352 270 Q334 294 314 272 Q296 296 276 274 Q258 298 238 276
+           Q220 300 200 278 Q182 302 162 280 Q144 304 124 282 Q106 306 86 284 Q72 300 58 278 Z"
+        fill="url(#quilt)" stroke="#c97086" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M84 232 Q150 214 340 216" stroke="#fff" stroke-opacity=".55" stroke-width="7" fill="none" stroke-linecap="round"/>
+</svg>
