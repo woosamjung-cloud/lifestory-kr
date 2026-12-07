@@ -10,9 +10,11 @@ export const BUDDY_NAME = '포근이';
 const MODEL = process.env.BUDDY_MODEL || 'claude-haiku-5-5'; // 빠르고 저렴한 Claude Haiku (대표님 지정)
 const DAILY_CAP = Number(process.env.BUDDY_DAILY || 3000); // 하루 AI 대답 상한 (비용 보호)
 const MAX_TURNS = 12;
-// 이야기 양: 하루 무료 토큰, 넘으면 소원 동전 1개로 더 이야기 (AI 대답일 때만 셈, 미리 써 둔 말은 무료)
-export const FREE_TOKENS = Number(process.env.BUDDY_FREE_TOKENS || 8000); // 하루 무료 (짧은 대화 약 15~20번)
-export const COIN_TOKENS = Number(process.env.BUDDY_COIN_TOKENS || 6000); // 동전 1개로 더하는 양 (약 10~15번)
+// 이야기 양: 대답 '횟수'로 셈 (예전엔 토큰으로 셌는데, 매번 붙는 설명문까지 세어져 3~4번 만에 끝났음)
+// 하루 무료 횟수, 넘으면 소원 동전 1개로 더 (AI 대답일 때만 셈, 미리 써 둔 말은 무료)
+// 비용: Haiku 대답 1번 약 3천 토큰 → 30번이어도 한 사람 하루 1원 남짓
+export const FREE_TOKENS = Number(process.env.BUDDY_FREE_REPLIES || 30); // 하루 무료 대답 횟수 (이름은 예전 그대로)
+export const COIN_TOKENS = Number(process.env.BUDDY_COIN_REPLIES || 20); // 동전 1개로 더하는 대답 횟수
 const MAX_LEN = 400;
 
 export const buddyEnabled = () => String(process.env.BUDDY || 'on').toLowerCase() !== 'off';
@@ -28,8 +30,8 @@ const validVisitor = (v) => typeof v === 'string' && /^[a-z0-9]{8,40}$/i.test(v)
 function q(visitor) {
   const today = kstDay();
   let x = quota.get(visitor);
-  if (!x || x.day !== today) {
-    x = { day: today, used: 0, bonus: 0 };
+  if (!x || x.day !== today || x.unit !== 'reply') {
+    x = { day: today, used: 0, bonus: 0, unit: 'reply' }; // 예전 토큰 기록은 새로 시작
     quota.set(visitor, x);
   }
   return x;
@@ -90,6 +92,7 @@ const SYSTEM = `너는 '포근이'야. '이불 밖은 추우니까'라는 온라
 - 손님이 바꾸고 싶어 하면 오늘·내일 할 수 있는 아주 작은 한 걸음을 같이 정해.
 - 조언은 손님이 원할 때만, 한 가지만 짧게. 질문은 가끔 하나만.
 - 앞에서 한 이야기(목표, 고민, 이름)를 기억해서 다음에 이어 가.
+- 단어 하나만 오면(예: "우리집", "배고파") 그 말을 앵무새처럼 되받지 마("우리 집이 있구나" ✗). 앞 이야기와 지금 화면에서 뜻을 짐작해 자연스럽게 받아. 그래도 모르겠으면 가볍게 되물어.
 절대 쓰지 말 것 (챗봇 말투): "~하셨군요", "그 마음 충분히 이해해요", "~해 보시는 건 어떨까요?", "언제든 이야기해 주세요", 손님 말 되풀이 정리, 설교, 긴 위로문, 이모지 여러 개, 목록·마크다운.
 예시:
 손님: 안녕 → 안녕 :)
@@ -97,6 +100,7 @@ const SYSTEM = `너는 '포근이'야. '이불 밖은 추우니까'라는 온라
 손님: 오늘 힘들었어 → 고생했어… 무슨 일 있었어?
 손님: 그냥 다 귀찮아요 → 그런 날 있죠. 오늘은 그냥 불만 봐요
 손님: 엄마랑 싸웠어 진짜 짜증나 → 아… 많이 속상했겠다. 뭐 때문에?
+손님: 우리집 → 집 생각나? 이불 속이 제일 따뜻하지
 지켜야 할 것:
 - 너는 AI라는 걸 숨기지 마. 사람인 척하지 마.
 - 너는 AI 라이프코치야. 사람 코치·상담사인 척하거나 자격증을 내세우지 마. 진단·병명·약, 법률·투자 판단은 하지 마. 깊은 고민이 이어지면 가까운 상담센터나 전문가를 부드럽게 권해.
@@ -212,7 +216,7 @@ export async function buddyReply(body) {
       });
       if (res.usage) tokensToday += (res.usage.input_tokens || 0) + (res.usage.output_tokens || 0);
       if (validVisitor(visitor) && res.usage) {
-        q(visitor).used += (res.usage.input_tokens || 0) + (res.usage.output_tokens || 0);
+        q(visitor).used += 1;
         quotaDirty = true;
       }
       if (res.stop_reason !== 'refusal') {
