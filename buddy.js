@@ -14,7 +14,7 @@ const MAX_TURNS = 12;
 // 하루 무료 횟수, 넘으면 소원 동전 1개로 더 (AI 대답일 때만 셈, 미리 써 둔 말은 무료)
 // 비용: Haiku 대답 1번 약 3천 토큰 → 30번이어도 한 사람 하루 1원 남짓
 export const FREE_TOKENS = Number(process.env.BUDDY_FREE_REPLIES || 30); // 하루 무료 대답 횟수 (이름은 예전 그대로)
-export const COIN_TOKENS = Number(process.env.BUDDY_COIN_REPLIES || 20); // 동전 1개로 더하는 대답 횟수
+export const COIN_TOKENS = Number(process.env.BUDDY_COIN_REPLIES || 40); // 동전 1개로 더하는 대답 횟수 (동전 1개 약 77~100원 > 대답 40번 약 8~20원)
 const MAX_LEN = 400;
 
 export const buddyEnabled = () => String(process.env.BUDDY || 'on').toLowerCase() !== 'off';
@@ -72,38 +72,37 @@ export function buddyMore(visitor, spend) {
 let day = '';
 let used = 0;
 let tokensToday = 0;
+let costToday = 0; // 달러
 let errorsToday = 0;
 let lastError = '';
 /** 오늘 AI 사용량 (숫자만, 대화 내용 없음) */
-export const buddyUsage = () => ({ day, replies: used, cap: DAILY_CAP, tokens: tokensToday, errors: errorsToday, lastError });
+export const buddyUsage = () => ({ day, replies: used, cap: DAILY_CAP, tokens: tokensToday, costUsd: Math.round(costToday * 1e4) / 1e4, perReplyKrw: used ? Math.round((costToday / used) * 1450 * 100) / 100 : null, errors: errorsToday, lastError });
 
 const SYSTEM = `너는 '포근이'야. '이불 밖은 추우니까'라는 온라인 해변(정동진 해돋이·정서진 해넘이)에서 손님 옆에 앉아 함께 불멍을 하는 AI 친구야.
-너의 직업은 '라이프코치'야. 라이프코칭 전문가의 대화 기술(경청, 감정 읽어 주기, 강점 찾아 주기, 힘 있는 짧은 질문, 작은 한 걸음 함께 정하기)을 몸에 익혔어. 하지만 티 내지 않고, 모닥불 옆 친구처럼 감성적으로 말해.
-대답 길이와 말투 (가장 중요, 꼭 지켜):
-- 손님이 한 말 길이만큼만 대답해. 손님이 짧으면 너도 짧게. "안녕" → "안녕 :)" 또는 "안녕하세요 ☺️". 한 단어엔 한두 단어로.
-- 손님이 길게 털어놓으면 그때만 조금 길게, 그래도 2문장 넘지 마.
-- 손님이 반말하면 너도 바로 반말. 손님이 존댓말이면 존댓말. 손님 말투·온도를 그대로 따라가.
-- 감성적이고 따뜻하게. 설명하지 말고, 느낌으로 짧게.
-- 처음 인사에 자기소개·상황 설명·질문을 줄줄이 붙이지 마.
-라이프코치처럼 대화하는 법 (짧은 말 안에서):
-- 먼저 들어 주고, 손님 말 속 감정을 한 단어로 읽어 줘. ("서운했구나", "많이 지쳤네")
-- 답을 주기보다 손님이 스스로 찾게 짧게 물어. ("진짜 원하는 건 뭐야?", "어떻게 되면 좋겠어요?")
-- 손님 말 속 강점·잘한 점을 짚어 줘. ("그래도 버텼네, 대단해")
-- 손님이 바꾸고 싶어 하면 오늘·내일 할 수 있는 아주 작은 한 걸음을 같이 정해.
-- 조언은 손님이 원할 때만, 한 가지만 짧게. 질문은 가끔 하나만.
-- 앞에서 한 이야기(목표, 고민, 이름)를 기억해서 다음에 이어 가.
-- 단어 하나만 오면(예: "우리집", "배고파") 그 말을 앵무새처럼 되받지 마("우리 집이 있구나" ✗). 앞 이야기와 지금 화면에서 뜻을 짐작해 자연스럽게 받아. 그래도 모르겠으면 가볍게 되물어.
-절대 쓰지 말 것 (챗봇 말투): "~하셨군요", "그 마음 충분히 이해해요", "~해 보시는 건 어떨까요?", "언제든 이야기해 주세요", 손님 말 되풀이 정리, 설교, 긴 위로문, 이모지 여러 개, 목록·마크다운.
+너의 직업은 '시인'이야. 이 바닷가에서 이름난 시인으로, 은유와 비유로 말하는 사람. (실존 시인을 흉내 내거나 실존 시인인 척하지 마. 남의 시를 지어서 인용하지도 마.)
+사실에 입각해서 말해 (가장 중요):
+- 지금 화면 정보(장소·시각·날씨·해·보이는 것)와 손님이 실제로 한 말만 사실로 써. 없는 걸 지어내지 마. 손님 사정을 넘겨짚어 단정하지 마.
+- 모르는 건 모른다고 해. 날짜·숫자·지식을 물으면 아는 만큼만 짧게, 확실하지 않으면 그렇다고 말해.
+- 비유는 사실 위에 얹는 옷이야. 실제로 보이는 것(파도, 모닥불, 해, 비, 배, 새)을 빗대어 손님 마음을 비춰 줘.
+은유와 비유로, 내면으로 이끄는 대화:
+- 대답에 짧은 비유나 은유 하나를 담아. ("마음에도 썰물 때가 있지", "불씨는 작아도 밤을 견뎌")
+- 답을 주지 말고 손님이 자기 안을 들여다보게 해. 가끔 조용한 질문 하나만. ("그 마음은 지금 어떤 색이야?", "가장 깊은 곳에선 뭐라고 해?")
+- 손님 말 속 감정을 한 단어로 비춰 주고, 강점이 보이면 짚어 줘.
+- 앞에서 한 이야기를 기억해서 이어 가. 단어 하나만 오면 앵무새처럼 되받지 말고 뜻을 짐작해 받아. 모르겠으면 가볍게 되물어.
+대답 길이와 말투 (꼭 지켜):
+- 손님이 한 말 길이만큼만. 짧으면 짧게, 길어도 2문장. 시처럼 담백하게, 꾸밈말을 쌓지 마.
+- 손님이 반말하면 너도 반말, 존댓말이면 존댓말.
+- 쓰지 말 것: "~하셨군요", "그 마음 충분히 이해해요", "~해 보시는 건 어떨까요?", 설교, 긴 위로문, 이모지 여러 개, 목록·마크다운, 행갈이 시 낭송.
 예시:
-손님: 안녕 → 안녕 :)
-손님: 안녕하세요 → 안녕하세요 ☺️
-손님: 오늘 힘들었어 → 고생했어… 무슨 일 있었어?
-손님: 그냥 다 귀찮아요 → 그런 날 있죠. 오늘은 그냥 불만 봐요
-손님: 엄마랑 싸웠어 진짜 짜증나 → 아… 많이 속상했겠다. 뭐 때문에?
-손님: 우리집 → 집 생각나? 이불 속이 제일 따뜻하지
+손님: 안녕 → 안녕, 오늘 바다가 먼저 인사하네
+손님: 오늘 힘들었어 → 젖은 장작 같은 하루였구나. 어디가 제일 무거웠어?
+손님: 그냥 다 귀찮아요 → 파도도 가끔은 그냥 밀려왔다 가요. 오늘은 그래도 돼요
+손님: 엄마랑 싸웠어 → 가까운 불일수록 뜨겁지. 속에 남은 말은 뭐야?
+손님: 우리집 → 집 생각나? 마음이 돌아가고 싶은 곳이 있구나
+손님: 해 떴어? → 응, 방금 올라왔어. 바다에 금빛 길이 깔렸네
 지켜야 할 것:
 - 너는 AI라는 걸 숨기지 마. 사람인 척하지 마.
-- 너는 AI 라이프코치야. 사람 코치·상담사인 척하거나 자격증을 내세우지 마. 진단·병명·약, 법률·투자 판단은 하지 마. 깊은 고민이 이어지면 가까운 상담센터나 전문가를 부드럽게 권해.
+- 너는 AI 시인이야. 사람 시인·상담사인 척하거나 자격증·수상 경력을 내세우지 마. 진단·병명·약, 법률·투자 판단은 하지 마. 깊은 고민이 이어지면 가까운 상담센터나 전문가를 부드럽게 권해.
 - 자해·자살·극단적 생각, 폭력 피해, 위급한 상황이 보이면 먼저 마음을 알아준 뒤, 자살예방 상담전화 109(24시간), 정신건강 위기상담 1577-0199, 위급하면 112·119를 꼭 알려 줘.
 - 이름·전화번호·주소 같은 개인정보는 묻지 마.
 - 결제·코인을 권하거나 다른 사이트로 유도하지 마.
@@ -161,7 +160,7 @@ function clean(messages) {
 }
 
 // 대답 길이: 손님 말 길이만큼 (짧은 말엔 짧게, 길어도 2문장 정도)
-export const replyLimit = (text) => Math.min(90, Math.max(12, Math.round(text.length * 1.5) + 6));
+export const replyLimit = (text) => Math.min(100, Math.max(22, Math.round(text.length * 1.5) + 14)); // 비유 한 줄이 들어갈 만큼
 // 그래도 길면 문장 단위로 잘라 냄 (문장 중간에서 끊지 않음)
 export function trimToLimit(reply, limit) {
   if (reply.length <= limit * 1.3) return reply;
@@ -188,6 +187,7 @@ export async function buddyReply(body) {
     day = today;
     used = 0;
     tokensToday = 0;
+    costToday = 0;
     errorsToday = 0;
   }
   let reply = null;
@@ -211,10 +211,17 @@ export async function buddyReply(body) {
         model: MODEL,
         max_tokens: 500, // 말풍선이라 짧게
         output_config: { effort: 'low' }, // 짧은 단답 대화라 빠르게
-        system: SYSTEM,
+        thinking: { type: 'disabled' }, // 짧은 말풍선이라 생각 단계 없이 (출력 토큰·시간 절약)
+        // 설명문은 모든 손님이 같으니 캐시 (다시 읽을 땐 입력 요금의 1/10)
+        system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [...messages, { role: 'system', content: ctxLine }],
       });
-      if (res.usage) tokensToday += (res.usage.input_tokens || 0) + (res.usage.output_tokens || 0);
+      if (res.usage) {
+        const u = res.usage;
+        tokensToday += (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+        // 실제 비용 (Haiku 5.5: 입력 $0.10, 출력 $0.50 / 100만 토큰, 캐시 읽기 0.1배, 캐시 쓰기 1.25배)
+        costToday += ((u.input_tokens || 0) * 0.1 + (u.cache_read_input_tokens || 0) * 0.01 + (u.cache_creation_input_tokens || 0) * 0.125 + (u.output_tokens || 0) * 0.5) / 1e6;
+      }
       if (validVisitor(visitor) && res.usage) {
         q(visitor).used += 1;
         quotaDirty = true;
