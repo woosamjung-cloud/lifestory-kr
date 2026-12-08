@@ -2258,7 +2258,7 @@ function openProfile(who) {
     nm.textContent = `🧸 ${b.name || '포근이'}`;
     sub.textContent = 'AI 시인 · 은유로 마음을 비추는 바닷가 시인';
     const given = store.get('buddyHearts', 0);
-    stats.append(statChip('❤️', '내가 준 하트', given, 'h'), statChip('🌙', '언제나', '이 바닷가에'), statChip('🤖', '사람이 아니에요', 'AI'));
+    stats.append(statChip('❤️', '내가 준 하트', given, 'h'), statChip('🌙', '이 바닷가에', '언제나'), statChip('🤖', '사람이 아니에요', 'AI'));
     heart.addEventListener('click', () => {
       const n = store.get('buddyHearts', 0) + 1;
       store.set('buddyHearts', n);

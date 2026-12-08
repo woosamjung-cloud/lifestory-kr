@@ -1085,12 +1085,18 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 
 /* 사람·포근이 프로필 카드 (아래쪽 시트): 얼굴 · 이름 · 지표 · 하트 보내기 / 말 걸기 */
 .person-menu.profile-card {
-  left: 50% !important; top: auto !important; transform: translateX(-50%);
-  bottom: calc(150px + env(safe-area-inset-bottom)); width: min(92vw, 360px);
+  /* 하늘 쪽에 띄워서 바닷가의 사람·포근이를 가리지 않게, 살짝 비치는 유리 느낌 */
+  left: 50% !important; top: calc(env(safe-area-inset-top) + max(132px, 19vh)) !important; bottom: auto; transform: translateX(-50%);
+  width: min(92vw, 360px);
   padding: 12px; gap: 10px; border-radius: 20px;
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25);
+  border: 1px solid color-mix(in srgb, var(--paper) 55%, transparent);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
   animation: pf-in 0.22s ease-out;
 }
-@keyframes pf-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.person-menu.profile-card .pf-stat, .person-menu.profile-card .pf-link, .person-menu.profile-card .pf-x { background: color-mix(in srgb, var(--paper-2) 62%, transparent); }
+@keyframes pf-in { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .pf-head { display: flex; align-items: center; gap: 10px; }
 .pf-face { width: 56px; height: 56px; border-radius: 50%; flex: none; background: var(--paper-2); box-shadow: 0 0 0 2px var(--line); }
 .pf-txt { flex: 1; min-width: 0; }

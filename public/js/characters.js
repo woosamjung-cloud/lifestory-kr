@@ -492,8 +492,9 @@ export function renderPortrait(canvas, type, color, hair = null, pet = 0) {
   ctx.beginPath();
   ctx.arc(w * 0.64, h / 2 - r + r * 1.25, r * 0.13, Math.PI, 0);
   ctx.fill();
-  drawCritter(ctx, { x: w / 2 - (pet ? w * 0.08 : 0), y: h * 0.95, s: h * 0.62, type, color, lightX: 1, hair });
-  if (pet) drawPet(ctx, { x: w * 0.74, y: h * 0.95, s: h * 0.62, kind: pet, t: 0 });
+  // 프로필 사진은 앞모습 (바다를 보는 뒷모습이면 얼굴이 까맣게 보여서)
+  drawWalker(ctx, { x: w / 2 - (pet ? w * 0.14 : 0), y: h * 1.62, s: h * 0.95, type, color, hair, still: true, face: 'front', t: 0 });
+  if (pet) drawPetWalk(ctx, { x: w * 0.76, y: h * 1.0, s: h * 0.75, kind: pet, still: true, face: 'front', t: 0 });
   ctx.restore();
 }
 
