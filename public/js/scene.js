@@ -445,7 +445,15 @@ export class Scene {
     return x + this.camX;
   }
 
+  // 누른 사람·포근이가 화면 밖이면 그쪽으로 카메라를 부드럽게 옮김 (내 캐릭터는 화면 안에 남김)
+  focusOn(worldX) {
+    const max = Math.max(0, this.WW - this.W);
+    this.camGoal = clamp(worldX - this.W * 0.5, 0, max);
+    this.lastPanAt = performance.now();
+  }
+
   panBy(dx) {
+    this.camGoal = null;
     this.camBase = clamp((this.camBase ?? this.camX) + dx, 0, Math.max(0, this.WW - this.W));
     this.camX = this.camBase;
     this.lastPanAt = performance.now();
@@ -484,6 +492,11 @@ export class Scene {
           this.camBase += (want - this.camBase) * Math.min(1, dt * 1.5);
         }
       }
+    }
+    if (this.camGoal != null) {
+      this.camBase += (this.camGoal - this.camBase) * Math.min(1, dt * 4);
+      this.lastPanAt = now;
+      if (Math.abs(this.camGoal - this.camBase) < 1) this.camGoal = null;
     }
     this.camBase = clamp(this.camBase, 0, max);
 

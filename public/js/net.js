@@ -81,6 +81,7 @@ export class Net {
       else if (m.t === 'whisper' && this.h.onWhisper) this.h.onWhisper(m);
       else if (m.t === 'who' && this.h.onWho) this.h.onWho(m);
       else if (m.t === 'profileok' && this.h.onProfile) this.h.onProfile(m);
+      else if (['voteok', 'blockok', 'reportok', 'restricted', 'blocked'].includes(m.t) && this.h.onSocial) this.h.onSocial(m);
       else if (m.t === 'nickok' && this.h.onNickOk) this.h.onNickOk(m);
       else if (m.t.startsWith('talk') && this.h.onTalk) this.h.onTalk(m);
       else if ((m.t === 'labels' || m.t === 'label') && this.h.onLabels) this.h.onLabels(m.map || {}, m.t === 'labels');
@@ -164,6 +165,17 @@ export class Net {
 
   who(seat) {
     this.send({ t: 'who', seat });
+  }
+
+  // 프로필 카드: 👍(1) / 👎(-1) / 취소(0), 차단, 신고
+  vote(seat, v) {
+    this.send({ t: 'vote', seat, v });
+  }
+  block(seat, on) {
+    this.send({ t: 'block', seat, on: on !== false });
+  }
+  report(seat, why) {
+    this.send({ t: 'report', seat, why });
   }
 
   // 내 프로필 사진 보여주기 · 내 계정 링크

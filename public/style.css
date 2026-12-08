@@ -1086,9 +1086,9 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 /* 사람·포근이 프로필 카드 (아래쪽 시트): 얼굴 · 이름 · 지표 · 하트 보내기 / 말 걸기 */
 .person-menu.profile-card {
   /* 하늘 쪽에 띄워서 바닷가의 사람·포근이를 가리지 않게, 살짝 비치는 유리 느낌 */
-  left: 50% !important; top: calc(env(safe-area-inset-top) + max(132px, 19vh)) !important; bottom: auto; transform: translateX(-50%);
+  left: var(--pf-left, 50%) !important; top: var(--pf-top, calc(env(safe-area-inset-top) + max(132px, 19vh))) !important; bottom: auto; transform: translateX(-50%);
   width: min(92vw, 360px);
-  padding: 12px; gap: 10px; border-radius: 20px;
+  padding: 16px 12px 12px; gap: 10px; border-radius: 20px; touch-action: none; cursor: grab;
   background: color-mix(in srgb, var(--paper) 70%, transparent);
   -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25);
   border: 1px solid color-mix(in srgb, var(--paper) 55%, transparent);
@@ -1121,3 +1121,19 @@ img.pf-face { object-fit: cover; }
 .nick-photo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; }
 #nick-link { margin-top: 6px; }
 #nick-link:disabled, #nick-photo:disabled + * { opacity: 0.55; }
+
+/* 프로필 카드: 끌어 옮기는 손잡이, 좋아요·별로예요, ⋯ 차단·신고 */
+.person-menu.profile-card::before { content: ''; position: absolute; top: 6px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--muted); opacity: 0.45; }
+.person-menu.profile-card.dragging { cursor: grabbing; animation: none; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32); }
+.person-menu.profile-card button, .person-menu.profile-card a { touch-action: manipulation; }
+.pf-head .pf-more-btn { font-size: 18px; line-height: 1; }
+.pf-vote { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.person-menu .pf-vote button { text-align: center; font-size: 14px; padding: 7px 8px; background: color-mix(in srgb, var(--paper-2) 62%, transparent); }
+.person-menu .pf-vote .pf-up[aria-pressed="true"] { background: #dff3e4; border-color: #7cc492; color: #1f5a33; font-weight: 700; }
+.person-menu .pf-vote .pf-down[aria-pressed="true"] { background: #e7e9f2; border-color: #9aa3c2; color: #343b5c; font-weight: 700; }
+.person-menu .pf-vote .pf-down[data-locked="1"] { opacity: 0.55; }
+.pf-menu { display: grid; gap: 6px; padding: 8px; border-radius: 14px; background: color-mix(in srgb, var(--paper-2) 80%, transparent); border: 1px solid var(--line); }
+.person-menu .pf-menu button { font-size: 14px; padding: 9px 10px; }
+.person-menu .pf-menu .pf-report { color: #b3261e; }
+.pf-menu-title { margin: 0 2px 2px; font-size: 13.5px; font-weight: 700; }
+.pf-menu-title small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }

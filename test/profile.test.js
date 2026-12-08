@@ -40,3 +40,36 @@ test('프로필 사진·링크: 허용된 주소만, 본인이 켠 것만 보임
   shop.setProfile(v, { photoOn: false, link: '' });
   assert.deepEqual(shop.publicProfile(v), { photo: null, link: '' });
 });
+
+test('평판: 좋아요·별로예요는 한 사람당 하나, 신고 3명이면 하루 제한, 차단은 서로', async () => {
+  const shop = await import('../shop.js');
+  const T = 'repttarget001';
+  assert.deepEqual(shop.warmth(T), { score: 50, n: 0 });
+  shop.vote('repvoter00001', T, 1);
+  shop.vote('repvoter00001', T, 1); // 같은 표는 한 번만
+  assert.equal(shop.socialStats(T).up, 1);
+  shop.vote('repvoter00001', T, -1); // 바꾸기
+  assert.equal(shop.socialStats(T).up, 0);
+  assert.equal(shop.socialStats(T).down, 1);
+  shop.vote('repvoter00001', T, 0); // 취소
+  assert.equal(shop.socialStats(T).down, 0);
+  assert.equal(shop.myVote('repvoter00001', T), 0);
+  for (let i = 0; i < 5; i++) shop.vote(`repliker0000${i}`, T, 1);
+  assert.ok(shop.warmth(T).score > 50, '좋아요가 모이면 온기가 오름');
+  assert.ok(shop.warmth(T).score < 80, '몇 개로는 천천히 오름');
+  // 신고
+  assert.equal(shop.restricted(T), false);
+  shop.report('reporter00001', T, '욕설·비하');
+  shop.report('reporter00001', T, '욕설·비하'); // 같은 사람 중복은 하나
+  shop.report('reporter00002', T, '기타');
+  assert.equal(shop.restricted(T), false, '2명으로는 제한 안 함');
+  assert.equal(shop.report('reporter00003', T, '광고·사기·돈 요구').restricted, true);
+  assert.equal(shop.restricted(T), true);
+  assert.ok(shop.warmth(T).score < 50, '신고가 모이면 온기가 내려감');
+  // 차단
+  shop.block('blocker000001', 'blocktarget01');
+  assert.equal(shop.isBlocked('blocktarget01', 'blocker000001'), true);
+  assert.equal(shop.didBlock('blocktarget01', 'blocker000001'), false);
+  shop.block('blocker000001', 'blocktarget01', false);
+  assert.equal(shop.isBlocked('blocker000001', 'blocktarget01'), false);
+});

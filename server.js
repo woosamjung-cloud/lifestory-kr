@@ -107,7 +107,7 @@ function labelsOf(room) {
 const TALK_IDLE_MS = 20 * 60 * 1000;
 const talkBlocks = new Map(); // visitor -> Set(차단한 visitor)
 let talkSeq = 1;
-const blocked = (a, b) => (talkBlocks.get(a.visitor) || new Set()).has(b.visitor) || (talkBlocks.get(b.visitor) || new Set()).has(a.visitor);
+const blocked = (a, b) => (talkBlocks.get(a.visitor) || new Set()).has(b.visitor) || (talkBlocks.get(b.visitor) || new Set()).has(a.visitor) || shop.isBlocked(a.visitor, b.visitor);
 // 평판: 둘 다 한 줄 이상 말한 수다톡이 끝나면 서로 한 번씩 평가 (같은 짝은 하루에 한 번)
 const rated = new Map(); // "평가한 사람>받은 사람" -> 시각
 function endTalk(c, reason) {
@@ -539,7 +539,65 @@ function handle(c, msg) {
       const room = rooms[c.room];
       if (c.seat == null || !Number.isInteger(to) || !room || !room.seats[to]) return;
       const tv = room.seats[to].visitor;
-      send(c.ws, { t: 'who', seat: to, nick: room.seats[to].nick || '', rep: shop.rep(tv), hearts: shop.wallet(tv).hearts.received, ...shop.publicProfile(tv) });
+      const talked = room.talks && room.talks.has(pairKey(c.visitor, tv));
+      send(c.ws, { t: 'who', seat: to, nick: room.seats[to].nick || '', rep: shop.rep(tv), hearts: shop.wallet(tv).hearts.received, ...shop.publicProfile(tv), stats: shop.socialStats(tv), my: shop.myVote(c.visitor, tv), canDown: !!talked, blocked: shop.didBlock(c.visitor, tv), self: tv === c.visitor });
+      return;
+    }
+    case 'vote': {
+      // 프로필 카드 👍 좋아요 / 👎 별로예요 (별로예요는 한마디·수다톡을 나눈 사이만 — 모르는 사람 몰아 찍기 방지)
+      const to = Number(msg.seat);
+      const room = rooms[c.room];
+      const v = Number(msg.v);
+      if (c.seat == null || !Number.isInteger(to) || to === c.seat || !room || !room.seats[to]) return;
+      if (now - (c.lastVote || 0) < 1500) return;
+      const tv = room.seats[to].visitor;
+      if (tv === c.visitor) return;
+      if (v === -1 && !(room.talks && room.talks.has(pairKey(c.visitor, tv)))) return send(c.ws, { t: 'voteok', seat: to, error: '👎 별로예요는 한마디나 수다톡을 나눈 뒤에 남길 수 있어요' });
+      c.lastVote = now;
+      const r = shop.vote(c.visitor, tv, v);
+      if (!r) return;
+      bump(v === 1 ? 'likeup' : v === -1 ? 'likedown' : 'likeoff');
+      send(c.ws, { t: 'voteok', seat: to, my: r.my, stats: shop.socialStats(tv) });
+      return;
+    }
+    case 'block': {
+      // 차단 / 차단 풀기: 서로 수다톡·한마디 건네기·하트가 막힘
+      const to = Number(msg.seat);
+      const room = rooms[c.room];
+      if (c.seat == null || !Number.isInteger(to) || to === c.seat || !room || !room.seats[to]) return;
+      const target = room.seats[to];
+      const on = msg.on !== false;
+      if (!shop.block(c.visitor, target.visitor, on)) return;
+      if (on && c.talk && (c.talk.a === target || c.talk.b === target)) endTalk(c, 'left');
+      bump(on ? 'block' : 'unblock');
+      send(c.ws, { t: 'blockok', seat: to, on });
+      return;
+    }
+    case 'report': {
+      // 신고 (프로필 카드 ⋯): 사유를 남기고 자동으로 차단. 서로 다른 3명이 24시간 안에 신고하면 그 사람은 24시간 제한
+      const to = Number(msg.seat);
+      const room = rooms[c.room];
+      if (c.seat == null || !Number.isInteger(to) || to === c.seat || !room || !room.seats[to]) return;
+      if (now - (c.lastReport || 0) < 5000) return;
+      c.lastReport = now;
+      const target = room.seats[to];
+      const why = typeof msg.why === 'string' ? msg.why.slice(0, 20) : '기타';
+      const r = shop.report(c.visitor, target.visitor, why);
+      if (!r) return;
+      shop.block(c.visitor, target.visitor, true);
+      if (c.talk && (c.talk.a === target || c.talk.b === target)) {
+        reportTalk(c);
+        endTalk(c, 'report');
+      }
+      try {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.appendFileSync(path.join(DATA_DIR, 'reports.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'profile', why, reporter: c.visitor, reporterNick: c.nick || '', target: target.visitor, targetNick: target.nick || '', restricted: r.restricted }) + '\n');
+      } catch (err) {
+        console.error('신고 저장 실패:', err && err.message);
+      }
+      bump('report');
+      send(c.ws, { t: 'reportok', seat: to });
+      if (r.restricted) send(target.ws, { t: 'restricted', hours: 24 });
       return;
     }
     case 'profile': {
@@ -660,6 +718,7 @@ function handle(c, msg) {
       if (now - (c.lastWhisper || 0) < 3000) return;
       c.lastWhisper = now;
       const target = room.seats[to];
+      if (blocked(c, target)) return send(c.ws, { t: 'blocked' });
       room.talks = room.talks || new Map();
       room.talks.set(pairKey(c.visitor, target.visitor), now);
       bump('whisper');
@@ -675,6 +734,7 @@ function handle(c, msg) {
       if (now - (c.lastTalkAsk || 0) < 10000) return send(c.ws, { t: 'talkno', reason: 'wait' });
       const target = room.seats[to];
       if (target.visitor === c.visitor) return;
+      if (shop.restricted(c.visitor)) return send(c.ws, { t: 'talkno', reason: 'restricted' });
       if (shop.wallet(c.visitor).coins < 1) return send(c.ws, { t: 'need', item: 'coins' });
       if (c.talk) return send(c.ws, { t: 'talkno', reason: 'busy-me' });
       if (target.talk || blocked(c, target)) return send(c.ws, { t: 'talkno', reason: 'busy' });
@@ -768,6 +828,7 @@ function handle(c, msg) {
       if (now - (c.heartTo[to] || 0) < 10000) return;
       const target = room.seats[to];
       if (target.visitor === c.visitor) return;
+      if (blocked(c, target)) return send(c.ws, { t: 'blocked' });
       if (!shop.spendHeart(c.visitor)) {
         send(c.ws, { t: 'need', item: 'hearts' });
         return;
@@ -790,6 +851,7 @@ function handle(c, msg) {
         if (now - lastAt < CUSTOM_GAP_MS) return send(c.ws, { t: 'sayno', wait: CUSTOM_GAP_MS - (now - lastAt) });
         const ipHits = (customSayIp.get(c.ip) || []).filter((t) => now - t < 3600e3);
         if (ipHits.length >= 20) return send(c.ws, { t: 'sayno', error: '잠시 후 다시 보내 주세요' });
+        if (shop.restricted(c.visitor)) return send(c.ws, { t: 'sayno', error: '여러 분의 신고가 모여 하루 동안 직접 쓴 한마디를 쉬어요. 정해진 한마디는 쓸 수 있어요' });
         const r = cleanCustom(msg.text);
         if (r.error) return send(c.ws, { t: 'sayno', error: r.error });
         customSayAt.set(c.visitor, now);

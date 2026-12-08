@@ -251,6 +251,89 @@ export function rate(visitor, good) {
   dirty = true;
 }
 
+// ---------- 커뮤니티 평판: 좋아요·별로예요 · 신고 · 온기 ----------
+// (벤치마킹: 거래 뒤에만 평가하는 동네 장터 온도, 차단·신고는 ⋯ 메뉴 안에, 여러 사람 신고가 모이면 잠시 제한)
+// 프로필 카드의 👍/👎: 한 사람이 한 사람에게 하나 (바꾸거나 취소 가능)
+export function vote(from, to, v) {
+  if (!validVisitor(from) || !validVisitor(to) || from === to || ![1, -1, 0].includes(v)) return null;
+  db.votes = db.votes || {};
+  const key = `${from}>${to}`;
+  const prev = db.votes[key] || 0;
+  if (prev === v) return { my: v };
+  const a = account(to);
+  if (prev === 1) a.likeUp = Math.max(0, (a.likeUp || 0) - 1);
+  if (prev === -1) a.likeDown = Math.max(0, (a.likeDown || 0) - 1);
+  if (v === 1) a.likeUp = (a.likeUp || 0) + 1;
+  if (v === -1) a.likeDown = (a.likeDown || 0) + 1;
+  if (v) db.votes[key] = v;
+  else delete db.votes[key];
+  dirty = true;
+  return { my: v };
+}
+export const myVote = (from, to) => (db.votes && db.votes[`${from}>${to}`]) || 0;
+// 신고: 사유와 함께 기록. 24시간 안에 서로 다른 3명이 신고하면 24시간 동안 직접 쓴 한마디·수다톡 신청을 막음
+export const REPORT_WHY = ['욕설·비하', '성적인 말', '광고·사기·돈 요구', '괴롭힘·따라다님', '개인정보 요구', '기타'];
+export function report(from, to, why) {
+  if (!validVisitor(from) || !validVisitor(to) || from === to) return null;
+  const a = account(to);
+  const now = Date.now();
+  a.reports = (a.reports || []).filter((r) => now - r.at < 30 * DAY);
+  if (!a.reports.some((r) => r.from === from && now - r.at < DAY)) a.reports.push({ from, at: now, why: REPORT_WHY.includes(why) ? why : '기타' });
+  if (a.reports.length > 50) a.reports.splice(0, a.reports.length - 50);
+  const recent = new Set(a.reports.filter((r) => now - r.at < DAY).map((r) => r.from));
+  let restricted = false;
+  if (recent.size >= 3 && !(a.restrictUntil > now)) {
+    a.restrictUntil = now + DAY;
+    restricted = true;
+  }
+  dirty = true;
+  return { restricted };
+}
+export function restricted(visitor) {
+  const a = account(visitor, false);
+  return !!(a && a.restrictUntil > Date.now());
+}
+// 온기 0~100: 처음은 50, 좋은 신호(좋아요·수다톡 좋아요·받은 하트)와 나쁜 신호(별로예요·신고)를 모아 천천히 움직임
+export function warmth(visitor) {
+  const a = account(visitor, false);
+  if (!a) return { score: 50, n: 0 };
+  const now = Date.now();
+  const reporters = new Set((a.reports || []).filter((r) => now - r.at < 30 * DAY).map((r) => r.from)).size;
+  const pos = (a.likeUp || 0) + 1.5 * (a.repUp || 0) + 0.1 * Math.min(a.heartsIn || 0, 300);
+  const neg = (a.likeDown || 0) + 1.5 * (a.repDown || 0) + 3 * reporters;
+  const score = Math.round(Math.max(0, Math.min(100, 50 + (50 * (pos - neg)) / (pos + neg + 10))));
+  return { score, n: Math.round(pos + neg) };
+}
+// 차단: 서로 수다톡·한마디 건네기·하트를 주고받지 못함 (기기·계정에 저장)
+export function block(from, to, on = true) {
+  if (!validVisitor(from) || !validVisitor(to) || from === to) return false;
+  const a = account(from);
+  a.blocks = (a.blocks || []).filter((v) => v !== to);
+  if (on) a.blocks.push(to);
+  if (a.blocks.length > 300) a.blocks.splice(0, a.blocks.length - 300);
+  dirty = true;
+  return true;
+}
+export function isBlocked(a, b) {
+  const x = account(a, false);
+  const y = account(b, false);
+  return !!((x && x.blocks && x.blocks.includes(b)) || (y && y.blocks && y.blocks.includes(a)));
+}
+export const didBlock = (from, to) => {
+  const a = account(from, false);
+  return !!(a && a.blocks && a.blocks.includes(to));
+};
+// 프로필 카드에 보이는 지표
+export function socialStats(visitor) {
+  const a = account(visitor, false);
+  return {
+    hearts: a ? a.heartsIn || 0 : 0,
+    up: a ? (a.likeUp || 0) + (a.repUp || 0) : 0,
+    down: a ? (a.likeDown || 0) + (a.repDown || 0) : 0,
+    warmth: warmth(visitor),
+  };
+}
+
 export function spendCoin(visitor) {
   const a = account(visitor, false);
   if (!a || a.coins < 1) return false;

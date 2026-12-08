@@ -152,6 +152,9 @@ const net = new Net({
   onWallet(w) {
     setWallet(w);
   },
+  onSocial(m) {
+    onSocialMsg(m);
+  },
   onProfile(m) {
     if (m.error) return toast(`🙂 ${m.error}`);
     setWallet(m.wallet);
@@ -234,7 +237,7 @@ const net = new Net({
       if (kind === 'say') {
         const f = list.find((x) => x[0] === 'say' && x[1] === seat && x[2] === extra);
         const text = extra === -1 ? f && f[4] : shopInfo && shopInfo.sayings[extra];
-        if (text && seat !== state.seat) showSay(text, false, (f && f[3]) || 1);
+        if (text && seat !== state.seat && !blockedSeats.has(seat)) showSay(text, false, (f && f[3]) || 1);
         continue;
       }
       if (kind === 'wish') {
@@ -1497,7 +1500,8 @@ function setWallet(w) {
   const hp = $('hud-hearts');
   if (hh) {
     hp.hidden = false;
-    hp.textContent = `❤️ 받은 ${hh.received.toLocaleString('ko-KR')} · 준 ${hh.given.toLocaleString('ko-KR')}`;
+    const given = hh.given + store.get('buddyHearts', 0); // 포근이에게 준 하트도 함께
+    hp.textContent = `❤️ 받은 ${hh.received.toLocaleString('ko-KR')} · 준 ${given.toLocaleString('ko-KR')}`;
   }
   if (shopInfo && $('shopdlg').open) renderProducts();
 }
@@ -2252,6 +2256,8 @@ function openProfile(who) {
   talk.textContent = '💬 말 걸기';
   acts.append(heart, talk);
   box.append(head, stats, acts);
+  const target = who.buddy ? scene.buddySlot : who.slot;
+  if (target && (target.x < scene.camX + scene.W * 0.12 || target.x > scene.camX + scene.W * 0.88)) scene.focusOn(target.x);
   if (who.buddy) {
     const b = scene.buddy || {};
     renderPortrait(cv, b.char || 'beanie', b.color ?? 0, b.hair ?? null);
@@ -2262,6 +2268,7 @@ function openProfile(who) {
     heart.addEventListener('click', () => {
       const n = store.get('buddyHearts', 0) + 1;
       store.set('buddyHearts', n);
+      setWallet(myWallet);
       scene.heartFrom(scene.mySlot, scene.buddySlot, false, true);
       const s = stats.querySelector('[data-k="h"] b');
       if (s) s.textContent = `❤️ ${n}`;
@@ -2281,7 +2288,27 @@ function openProfile(who) {
     nm.textContent = '🙂 …';
     const near = scene.isNear(who.slot) && !scene.selfUp && !p.up;
     sub.textContent = near ? '🔆 옆에 앉아 있어요 · 바로 이야기할 수 있어요' : p.up ? '🚶 산책 중이에요' : '🌊 조금 떨어져 앉아 있어요';
-    stats.append(statChip('❤️', '받은 하트', '…', 'h'), statChip('👍', '공감', '…', 'u'), statChip('🗨️', '수다톡 평판', '…', 'r'));
+    stats.append(statChip('❤️', '받은 하트', '…', 'h'), statChip('🔥', '온기', '…', 'w'), statChip('👍', '좋아요', '…', 'u'));
+    // 👍 좋아요 / 👎 별로예요 (다시 누르면 취소)
+    const vote = document.createElement('div');
+    vote.className = 'pf-vote';
+    vote.innerHTML = '<button type="button" class="pf-up" data-v="1" aria-pressed="false">👍 좋아요</button><button type="button" class="pf-down" data-v="-1" aria-pressed="false">👎 별로예요</button>';
+    vote.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const v = Number(b.dataset.v);
+      if (v === -1 && b.dataset.locked === '1') return toast('👎 별로예요는 한마디나 수다톡을 나눈 뒤에 남길 수 있어요');
+      net.vote(who.seat, b.getAttribute('aria-pressed') === 'true' ? 0 : v);
+    });
+    stats.after(vote);
+    // ⋯ 더보기: 차단 · 신고 (자주 누르지 않게 안쪽에)
+    const more = document.createElement('button');
+    more.className = 'pf-x pf-more-btn';
+    more.type = 'button';
+    more.textContent = '⋯';
+    more.setAttribute('aria-label', '차단·신고');
+    x.before(more);
+    more.addEventListener('click', () => toggleMoreMenu(box, who));
     net.who(who.seat);
     heart.addEventListener('click', () => {
       if (sendHeart(who) === false) return;
@@ -2307,6 +2334,155 @@ function openProfile(who) {
   box.hidden = false;
   box.style.left = '';
   box.style.top = '';
+  // 오른쪽 위 버튼들(소리·음악 등) 바로 아래에 띄워서 가리지 않게 (너무 내려가면 하늘 쪽에서 멈춤)
+  const side = document.querySelector('.hud-side');
+  const below = side ? side.getBoundingClientRect().bottom + 10 : 0;
+  box.style.setProperty('--pf-top', `${Math.round(Math.min(Math.max(below, 120), innerHeight * 0.4))}px`);
+  box.style.removeProperty('--pf-left');
+  placeCardFromStore(box);
+}
+// 프로필 카드는 손잡이(빈 곳)를 끌어 옮길 수 있음. 옮긴 자리는 기억해서 다음에도 그 자리에
+function placeCardFromStore(box) {
+  const p = store.get('pfPos', null);
+  if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') return;
+  moveCard(box, p.x * innerWidth, p.y * innerHeight);
+}
+function moveCard(box, cx, top) {
+  const w = box.offsetWidth || 340;
+  const h = box.offsetHeight || 220;
+  const x = Math.min(innerWidth - w / 2 - 6, Math.max(w / 2 + 6, cx));
+  const y = Math.min(innerHeight - h - 6, Math.max(6, top));
+  box.style.setProperty('--pf-left', `${Math.round(x)}px`);
+  box.style.setProperty('--pf-top', `${Math.round(y)}px`);
+  return [x, y];
+}
+(() => {
+  const box = $('person-menu');
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    if (!box.classList.contains('profile-card') || e.target.closest('button, a, input, canvas.pf-face, img.pf-face')) return;
+    const r = box.getBoundingClientRect();
+    drag = { id: e.pointerId, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - r.top, moved: false };
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.moved = true;
+    box.classList.add('dragging');
+    drag.pos = moveCard(box, e.clientX - drag.dx, e.clientY - drag.dy);
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    box.classList.remove('dragging');
+    if (drag.moved && drag.pos) store.set('pfPos', { x: drag.pos[0] / innerWidth, y: drag.pos[1] / innerHeight });
+    drag = null;
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  // 두 번 톡 치면 원래 자리로
+  box.addEventListener('dblclick', (e) => {
+    if (!box.classList.contains('profile-card') || e.target.closest('button, a')) return;
+    store.set('pfPos', null);
+    box.style.removeProperty('--pf-left');
+    const side = document.querySelector('.hud-side');
+    const below = side ? side.getBoundingClientRect().bottom + 10 : 0;
+    box.style.setProperty('--pf-top', `${Math.round(Math.min(Math.max(below, 120), innerHeight * 0.4))}px`);
+  });
+})();
+// 온기: 처음 50, 좋은 신호·나쁜 신호가 모일수록 천천히 움직임
+function warmthWord(w) {
+  if (!w || w.n < 1) return ['🌱', '새 얼굴'];
+  const v = w.score;
+  return v >= 85 ? ['💖', '아주 포근해요'] : v >= 70 ? ['🔥', '포근해요'] : v >= 55 ? ['☀️', '따뜻해요'] : v >= 40 ? ['🌤️', '보통이에요'] : ['🧊', '조금 서늘해요'];
+}
+function fillWarmth(box, w) {
+  const chip = box.querySelector('.pf-stat[data-k="w"]');
+  if (!chip) return;
+  const [ic, word] = warmthWord(w);
+  chip.querySelector('b').textContent = w && w.n >= 1 ? `${ic} ${w.score}` : `${ic} 새 얼굴`;
+  chip.querySelector('span').textContent = w && w.n >= 1 ? `온기 · ${word}` : '온기 50에서 시작';
+}
+function fillVote(box, my, canDown) {
+  const up = box.querySelector('.pf-up');
+  const down = box.querySelector('.pf-down');
+  if (!up || !down) return;
+  up.setAttribute('aria-pressed', String(my === 1));
+  down.setAttribute('aria-pressed', String(my === -1));
+  if (canDown != null) down.dataset.locked = canDown || my === -1 ? '' : '1';
+}
+// 카드가 커지면(메뉴 열림) 화면 안으로 다시 맞춤
+function refitCard(box) {
+  requestAnimationFrame(() => {
+    const r = box.getBoundingClientRect();
+    if (r.bottom > innerHeight - 6 || r.top < 6) moveCard(box, r.left + r.width / 2, innerHeight - r.height - 6);
+  });
+}
+function toggleMoreMenu(box, who) {
+  const old = box.querySelector('.pf-menu');
+  if (old) return old.remove();
+  const menu = document.createElement('div');
+  menu.className = 'pf-menu';
+  const isBlocked = box.dataset.blocked === '1';
+  const blk = document.createElement('button');
+  blk.type = 'button';
+  blk.textContent = isBlocked ? '🔓 차단 풀기' : '🚫 차단하기 · 서로 수다톡·하트·한마디가 막혀요';
+  blk.addEventListener('click', () => {
+    net.block(who.seat, !isBlocked);
+    menu.remove();
+  });
+  const rep = document.createElement('button');
+  rep.type = 'button';
+  rep.className = 'pf-report';
+  rep.textContent = '🚨 신고하기';
+  rep.addEventListener('click', () => {
+    menu.innerHTML = '<p class="pf-menu-title">어떤 일이 있었나요? <small>신고하면 자동으로 차단돼요</small></p>';
+    for (const why of ['욕설·비하', '성적인 말', '광고·사기·돈 요구', '괴롭힘·따라다님', '개인정보 요구', '기타']) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = why;
+      b.addEventListener('click', () => {
+        net.report(who.seat, why);
+        menu.remove();
+      });
+      menu.append(b);
+    }
+    refitCard(box);
+  });
+  menu.append(blk, rep);
+  box.querySelector('.pf-head').after(menu);
+  refitCard(box);
+}
+const blockedSeats = new Set(); // 이번 접속에서 차단한 자리: 그 사람의 한마디 말풍선을 안 보여 줌
+function onSocialMsg(m) {
+  const box = $('person-menu');
+  const here = profileWho && !profileWho.buddy && profileWho.seat === m.seat && !box.hidden;
+  if (m.t === 'voteok') {
+    if (m.error) return toast(m.error);
+    if (here) {
+      fillVote(box, m.my);
+      if (m.stats) {
+        const b = box.querySelector('.pf-stat[data-k="u"] b');
+        if (b) b.textContent = `👍 ${m.stats.up || 0}`;
+        fillWarmth(box, m.stats.warmth);
+      }
+    }
+    if (m.my === 1) toast('👍 좋아요를 남겼어요');
+    else if (m.my === -1) toast('👎 별로예요를 남겼어요 · 상대에게 누가 남겼는지는 안 보여요');
+    return;
+  }
+  if (m.t === 'blockok') {
+    if (m.on) blockedSeats.add(m.seat);
+    else blockedSeats.delete(m.seat);
+    if (here) box.dataset.blocked = m.on ? '1' : '';
+    return toast(m.on ? '🚫 차단했어요. 서로 수다톡·하트·한마디 건네기가 막혀요' : '🔓 차단을 풀었어요');
+  }
+  if (m.t === 'reportok') {
+    blockedSeats.add(m.seat);
+    if (here) closePersonMenu();
+    return toast('🚨 신고했어요. 운영자가 확인할게요 · 그 사람은 자동으로 차단됐어요');
+  }
+  if (m.t === 'restricted') return toast(`🙏 여러 분의 신고가 모여 ${m.hours}시간 동안 직접 쓴 한마디·수다톡 신청을 쉬어요`, 6000);
+  if (m.t === 'blocked') return toast('🚫 차단한 사이(또는 상대가 차단한 사이)라 보낼 수 없어요');
 }
 function fillProfile(m) {
   if (!profileWho || profileWho.buddy || profileWho.seat !== m.seat || $('person-menu').hidden) return;
@@ -2315,11 +2491,12 @@ function fillProfile(m) {
     const b = box.querySelector(`.pf-stat[data-k="${k}"] b`);
     if (b) b.textContent = v;
   };
-  const r = m.rep || { up: 0, down: 0 };
-  set('h', `❤️ ${(m.hearts || 0).toLocaleString('ko-KR')}`);
-  set('u', `👍 ${r.up || 0}`);
-  const total = (r.up || 0) + (r.down || 0);
-  set('r', total ? `${Math.round(((r.up || 0) / total) * 100)}%` : '🌱 새 얼굴');
+  const st = m.stats || { hearts: m.hearts || 0, up: (m.rep && m.rep.up) || 0, down: 0, warmth: { score: 50, n: 0 } };
+  set('h', `❤️ ${(st.hearts || 0).toLocaleString('ko-KR')}`);
+  set('u', `👍 ${st.up || 0}`);
+  fillWarmth(box, st.warmth);
+  fillVote(box, m.my || 0, m.canDown);
+  box.dataset.blocked = m.blocked ? '1' : '';
   // 본인이 켠 경우에만 오는 구글·카카오 프로필 사진 (안 열리면 그림 얼굴 그대로)
   const cv = box.querySelector('canvas.pf-face');
   if (m.photo && cv && /^https:\/\//.test(m.photo)) {
@@ -2496,7 +2673,7 @@ function showInvite(m) {
     net.talkAns(m.id, false);
   };
 }
-const TALK_NO = { wait: '⏳ 잠시 뒤에 다시 걸어 주세요', busy: '🙂 지금은 수다톡이 어려운 분이에요', 'busy-me': '🗨️ 지금 나누는 수다톡을 먼저 닫아 주세요', later: '🙂 지금은 어렵대요. 다음에 또 말 걸어 봐요', fast: '🐢 조금 천천히 보내 주세요' };
+const TALK_NO = { restricted: '🙏 여러 분의 신고가 모여 하루 동안 수다톡 신청을 쉬어요', wait: '⏳ 잠시 뒤에 다시 걸어 주세요', busy: '🙂 지금은 수다톡이 어려운 분이에요', 'busy-me': '🗨️ 지금 나누는 수다톡을 먼저 닫아 주세요', later: '🙂 지금은 어렵대요. 다음에 또 말 걸어 봐요', fast: '🐢 조금 천천히 보내 주세요' };
 function onTalkMsg(m) {
   if (m.t === 'talkask') return showInvite(m);
   if (m.t === 'talkwait') return toast('🗨️ 수다톡을 걸었어요. 상대가 수락하면 시작돼요');
