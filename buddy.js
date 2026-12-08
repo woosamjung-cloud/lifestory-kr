@@ -8,13 +8,13 @@ import Anthropic from '@anthropic-ai/sdk';
 
 export const BUDDY_NAME = '포근이';
 const MODEL = process.env.BUDDY_MODEL || 'claude-haiku-5-5'; // 빠르고 저렴한 Claude Haiku (대표님 지정)
-const DAILY_CAP = Number(process.env.BUDDY_DAILY || 3000); // 하루 AI 대답 상한 (비용 보호)
+const DAILY_CAP = Number(process.env.BUDDY_DAILY || 2000); // 하루 AI 대답 상한 (비용 보호: 무료 체험 = 마케팅비, 한 달 최대 약 3~4만 원)
 const MAX_TURNS = 12;
 // 이야기 양: 대답 '횟수'로 셈 (예전엔 토큰으로 셌는데, 매번 붙는 설명문까지 세어져 3~4번 만에 끝났음)
 // 하루 무료 횟수, 넘으면 소원 동전 1개로 더 (AI 대답일 때만 셈, 미리 써 둔 말은 무료)
-// 비용(실측): 대답 1번 약 0.5원, 대화가 길어져도 최근 12개만 보내 0.7원 안쪽 → 무료 50번 = 한 사람 하루 25~35원
-export const FREE_TOKENS = Number(process.env.BUDDY_FREE_REPLIES || 50); // 하루 무료 대답 횟수 (이름은 예전 그대로)
-export const COIN_TOKENS = Number(process.env.BUDDY_COIN_REPLIES || 80); // 동전 1개로 더하는 대답 횟수 (동전 1개 실수령 약 68~88원 > 대답 80번 약 40~56원, 100번이 손익 한계)
+// 비용(실측): 대답 1번 약 0.5원, 대화가 길어져도 최근 12개만 보내 0.7원 안쪽 → 무료 30번 = 한 사람 하루 15~21원
+export const FREE_TOKENS = Number(process.env.BUDDY_FREE_REPLIES || 30); // 하루 무료 대답 횟수 (이름은 예전 그대로)
+export const COIN_TOKENS = Number(process.env.BUDDY_COIN_REPLIES || 60); // 동전 1개로 더하는 대답 횟수 (실수령 약 68~88원, 대답 60번 원가 약 30~42원 → 절반쯤 남겨 마케팅비로, 100번이 손익 한계)
 const MAX_LEN = 400;
 
 export const buddyEnabled = () => String(process.env.BUDDY || 'on').toLowerCase() !== 'off';
