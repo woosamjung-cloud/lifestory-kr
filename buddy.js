@@ -40,7 +40,17 @@ export function initBuddy(dataDir) {
   quotaFile = path.join(dataDir, 'buddy.json');
   try {
     const today = kstDay();
-    for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(quotaFile, 'utf8')))) if (v && v.day === today) quota.set(k, v);
+    const data = JSON.parse(fs.readFileSync(quotaFile, 'utf8'));
+    for (const [k, v] of Object.entries(data)) if (validVisitor(k) && v && v.day === today) quota.set(k, v);
+    // 날짜별 AI 사용 기록 (서버가 다시 켜져도 누적 비용을 볼 수 있게, 대화 내용 없이 숫자만)
+    if (data._usage && typeof data._usage === 'object') usageLog = data._usage;
+    const t = usageLog[today];
+    if (t) {
+      day = today;
+      used = t.r || 0;
+      costToday = t.c || 0;
+      tokensToday = t.t || 0;
+    }
   } catch {}
 }
 export function saveBuddy() {
@@ -49,6 +59,9 @@ export function saveBuddy() {
   const today = kstDay();
   const out = {};
   for (const [k, v] of quota) if (v.day === today) out[k] = v;
+  const days = Object.keys(usageLog).sort();
+  for (const d of days.slice(0, Math.max(0, days.length - 400))) delete usageLog[d]; // 400일만 보관
+  out._usage = usageLog;
   try {
     fs.writeFileSync(quotaFile, JSON.stringify(out));
   } catch {}
@@ -69,6 +82,7 @@ export function buddyMore(visitor, spend) {
   quotaDirty = true;
   return { ok: true, ...buddyLeft(visitor) };
 }
+let usageLog = {}; // 날짜 → { r: AI 대답 수, c: 비용(달러), t: 토큰 }
 let day = '';
 let used = 0;
 let tokensToday = 0;
@@ -76,7 +90,17 @@ let costToday = 0; // 달러
 let errorsToday = 0;
 let lastError = '';
 /** 오늘 AI 사용량 (숫자만, 대화 내용 없음) */
-export const buddyUsage = () => ({ day, replies: used, cap: DAILY_CAP, tokens: tokensToday, costUsd: Math.round(costToday * 1e4) / 1e4, perReplyKrw: used ? Math.round((costToday / used) * 1450 * 100) / 100 : null, errors: errorsToday, lastError });
+function usageTotal() {
+  let r = 0;
+  let c = 0;
+  for (const v of Object.values(usageLog)) {
+    r += v.r || 0;
+    c += v.c || 0;
+  }
+  const days = Object.keys(usageLog).sort();
+  return { since: days[0] || '', days: days.length, replies: r, costUsd: Math.round(c * 1e4) / 1e4, costKrw: Math.round(c * 1450), byDay: days.slice(-14).map((d) => ({ day: d, replies: usageLog[d].r || 0, krw: Math.round((usageLog[d].c || 0) * 1450) })) };
+}
+export const buddyUsage = () => ({ total: usageTotal(), day, replies: used, cap: DAILY_CAP, tokens: tokensToday, costUsd: Math.round(costToday * 1e4) / 1e4, perReplyKrw: used ? Math.round((costToday / used) * 1450 * 100) / 100 : null, errors: errorsToday, lastError });
 
 const SYSTEM = `너는 '포근이'야. '이불 밖은 추우니까'라는 온라인 해변(정동진 해돋이·정서진 해넘이)에서 손님 옆에 앉아 함께 불멍을 하는 AI 친구야.
 너의 직업은 '시인'이야. 이 바닷가에서 이름난 시인으로, 은유와 비유로 말하는 사람. (실존 시인을 흉내 내거나 실존 시인인 척하지 마. 남의 시를 지어서 인용하지도 마.)
@@ -228,6 +252,8 @@ export async function buddyReply(body) {
         tokensToday += (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
         // 실제 비용 (Haiku 5.5: 입력 $0.10, 출력 $0.50 / 100만 토큰, 캐시 읽기 0.1배, 캐시 쓰기 1.25배)
         costToday += ((u.input_tokens || 0) * 0.1 + (u.cache_read_input_tokens || 0) * 0.01 + (u.cache_creation_input_tokens || 0) * 0.125 + (u.output_tokens || 0) * 0.5) / 1e6;
+        usageLog[day] = { r: used, c: Math.round(costToday * 1e6) / 1e6, t: tokensToday };
+        quotaDirty = true;
       }
 
       if (res.stop_reason !== 'refusal') {
