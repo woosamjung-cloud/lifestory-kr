@@ -73,3 +73,14 @@ test('평판: 좋아요·별로예요는 한 사람당 하나, 신고 3명이면
   shop.block('blocker000001', 'blocktarget01', false);
   assert.equal(shop.isBlocked('blocker000001', 'blocktarget01'), false);
 });
+
+test('주문번호는 늘 hd로 시작하고 퍼스널멘토 형식과 겹치지 않음 (같은 쿠키페이 계정 통지 구분)', async () => {
+  const shop = await import('../shop.js');
+  const pm = /^(successaca_|PM\d+T|AIM-|AFF-|pb\d+_)/;
+  for (const k of Object.keys(shop.PRODUCTS)) {
+    const o = shop.createOrder('ordertest0001', k, 'KRW');
+    if (o.error) continue;
+    assert.match(o.orderId, /^hd[0-9a-z]+$/);
+    assert.doesNotMatch(o.orderId, pm);
+  }
+});

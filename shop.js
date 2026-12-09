@@ -364,6 +364,7 @@ export function createOrder(visitor, product, currency = 'KRW') {
   // 실제 결제는 로그인(이메일)한 사람만: 구매 기록을 어느 기기에서든 찾을 수 있게
   if (shopMode() === 'live' && !a.email) return { error: '로그인이 필요해요', needLogin: true };
   const amount = usd ? p.usd : p.price;
+  // 주문번호는 꼭 hd로 시작 (석세스아카 쿠키페이 계정을 함께 쓰는 퍼멘이 successaca_·PM…T·AIM-·AFF-·pb…_ 가 아니면 자기 기록에서 뺌)
   const orderId = 'hd' + Date.now().toString(36) + crypto.randomBytes(6).toString('hex');
   db.orders[orderId] = { visitor, product, amount, currency: usd ? 'USD' : 'KRW', status: 'ready', created: Date.now() };
   dirty = true;
