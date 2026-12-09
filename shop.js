@@ -34,9 +34,6 @@ export const PRODUCTS = {
   coins60: { group: 'coins', name: '소원 동전 60개', price: 5000, usd: 4.99, grants: { coins: 60 }, icon: '🪙', desc: '50개 + 덤 10개' },
   coins130: { group: 'coins', name: '소원 동전 130개', price: 10000, usd: 8.99, grants: { coins: 130 }, icon: '🪙', desc: '100개 + 덤 30개' },
 };
-// 결제사(석세스아카 쿠키페이 계정)에 기록되는 상품명: "토큰 구매"로 통일하되 서비스 이름은 그대로 밝힘
-// (같은 계정을 쓰는 퍼스널멘토는 "AI수업토큰"으로 구분 — 대표님 결정 2026-12-09)
-export const pgName = (p) => `이불특급열차 토큰 구매 (${p.group === 'coins' ? p.name.replace('소원 동전', '토큰') : p.name})`;
 export const ITEM_KEYS = ['candle', 'flash', 'fireworks', 'bigfire', 'bgsound', 'raincoat'];
 // 한마디 무게에 들어가는 꾸미기 아이템 (소리 켜두기는 제외)
 export const SHOW_ITEMS = ['candle', 'flash', 'fireworks', 'bigfire'];
@@ -370,7 +367,7 @@ export function createOrder(visitor, product, currency = 'KRW') {
   const orderId = 'hd' + Date.now().toString(36) + crypto.randomBytes(6).toString('hex');
   db.orders[orderId] = { visitor, product, amount, currency: usd ? 'USD' : 'KRW', status: 'ready', created: Date.now() };
   dirty = true;
-  return { orderId, amount, currency: usd ? 'USD' : 'KRW', orderName: usd ? `이불 밖은 추우니까 ${p.name}` : pgName(p), customerKey: 'c_' + visitor };
+  return { orderId, amount, currency: usd ? 'USD' : 'KRW', orderName: `이불 밖은 추우니까 ${p.name}`, customerKey: 'c_' + visitor };
 }
 
 // ---------- 페이팔 (해외 결제) ----------
@@ -523,7 +520,7 @@ export async function cookieConfirm(orderNo, tid) {
 export function cookieOrderInfo(orderNo) {
   const o = db.orders[String(orderNo || '')];
   if (!o || o.currency !== 'KRW' || o.status !== 'ready' || Date.now() - o.created > DAY) return null;
-  return { orderNo: String(orderNo), amount: o.amount, productName: PRODUCTS[o.product] ? pgName(PRODUCTS[o.product]) : '이불특급열차 토큰 구매', productCode: o.product };
+  return { orderNo: String(orderNo), amount: o.amount, productName: `이불특급열차 ${PRODUCTS[o.product]?.name || ''}`.trim(), productCode: o.product };
 }
 
 export function cookieCancelled(orderNo, tid) {
