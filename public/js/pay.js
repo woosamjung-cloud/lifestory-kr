@@ -9,6 +9,9 @@
     return;
   }
   var P = req.params;
+  // 확인용: /pay.html?tax=01 처럼 과세 구분(00 과세·01 면세·02 복합)을 바꿔 시험 (키움페이 [9101] 원인 찾기)
+  var tax = new URLSearchParams(location.search).get('tax');
+  if (tax === '00' || tax === '01' || tax === '02') P.TAXFREECD = tax;
   $('pay-what').textContent = String(P.PRODUCTNAME).replace(/^이불 밖은 추우니까\s*/, '');
   $('pay-amt').textContent = Number(P.AMOUNT).toLocaleString('ko-KR') + '원';
 
