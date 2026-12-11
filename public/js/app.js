@@ -1944,6 +1944,9 @@ async function buy(product, btn) {
       if (!ckp) throw new Error('결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요');
       ckp.init({ api_id: cp.apiId });
       saveReturn('pay');
+      // 상점 창(showModal)은 화면 맨 위 층이라 쿠키페이 결제창이 그 아래에 깔려 안 보임 → 먼저 닫기
+      if ($('shopdlg').open) $('shopdlg').close();
+      toast('💳 결제창을 여는 중이에요…');
       ckp.payrequest({
         ORDERNO: order.orderId,
         PRODUCTNAME: String(order.orderName).replace(/&/g, ' '), // & 가 있으면 오류
