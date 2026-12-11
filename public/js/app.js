@@ -1589,7 +1589,7 @@ function renderProducts() {
       const row = document.createElement('div');
       row.className = 'tier' + (k === best ? ' best' : '');
       const d = off(p);
-      row.innerHTML = `<div class="t-coins">🪙 <b></b>개</div><div class="t-info"><span class="t-desc"></span><span class="t-unit"></span></div><div class="t-buy"><span class="t-off"></span><s class="t-list"></s></div>`;
+      row.innerHTML = `<div class="t-coins"><span class="t-ico" aria-hidden="true">🪙</span><b></b><small>개</small></div><div class="t-info"><span class="t-desc"></span><span class="t-unit"></span><span class="t-off"></span></div><div class="t-buy"><s class="t-list"></s></div>`;
       row.querySelector('.t-coins b').textContent = p.coins;
       row.querySelector('.t-desc').textContent = p.desc;
       row.querySelector('.t-unit').textContent = shopCurrency() === 'USD' ? `개당 ${usdText(priceOf(p) / p.coins)}` : `개당 ${Math.round(p.price / p.coins)}원`;
