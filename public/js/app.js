@@ -26,7 +26,7 @@ import { setupBuddy } from './buddy.js';
 import { startPoster } from './poster.js';
 import { startAds } from './billboard.js';
 import { preloadFirebase, googleLogin, sendEmailLink, isEmailLinkUrl, finishEmailLink } from './fblogin.js';
-import { isIOS, isStandalone, pushSupported, canInstall, onInstallChange, promptInstall, setAlerts, resyncAlerts } from './notify.js';
+import { isIOS, isStandalone, pushSupported, canInstall, promptInstall, setAlerts, resyncAlerts } from './notify.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -798,7 +798,8 @@ function refreshPicker() {
 
 function show(screen) {
   state.screen = screen;
-  if (screen !== 'home') $('a2hs').hidden = true;
+  if (screen !== 'ride') $('a2hs').hidden = true;
+  if (screen === 'ride') scheduleA2hs();
   if (buddy) screen === 'ride' ? buddy.react.arrive() : buddy.react.leave();
   for (const id of ['home', 'ticket', 'ride']) $(id).classList.toggle('active', id === screen);
   if (typeof posterOn === 'function') posterOn();
@@ -1396,16 +1397,24 @@ $('nt-save').addEventListener('click', async () => {
   if (r.error === 'unsupported') return toast('이 브라우저는 알림을 지원하지 않아요');
   toast(r.message || '잠시 후 다시 시도해 주세요');
 });
-// 두 번째 방문부터 아래쪽에 '홈 화면에 놓기' 안내 (홈 화면에서 연 경우엔 안 보임, 닫으면 2주 쉼)
+// '홈 화면에 놓기' 안내: 첫 화면(대합실)에선 버튼을 가리니 안 띄움.
+// 두 번째 방문부터, 바닷가에서 3분쯤 머문 뒤 위쪽에 작게 12초만 (홈 화면에서 연 경우엔 안 보임, 닫으면 30일 쉼)
 const visits = store.get('visits', 0) + 1;
 store.set('visits', visits);
+var a2hsTimer = 0; // var: show()가 먼저 불려도 안전하게
+var a2hsShown = false;
 function maybeA2hs() {
-  const quiet = Date.now() - store.get('a2hsHide', 0) < 14 * 86400000;
+  const quiet = Date.now() - store.get('a2hsHide', 0) < 30 * 86400000;
   const can = canInstall() || (isIOS && !isStandalone());
-  $('a2hs').hidden = !(visits >= 2 && !isStandalone() && !quiet && can && state.screen === 'home');
+  if (a2hsShown || visits < 2 || isStandalone() || quiet || !can || state.screen !== 'ride') return;
+  a2hsShown = true; // 한 번 방문에 한 번만
+  $('a2hs').hidden = false;
+  setTimeout(() => { $('a2hs').hidden = true; }, 12000);
 }
-onInstallChange(maybeA2hs);
-setTimeout(maybeA2hs, 2500);
+function scheduleA2hs() {
+  clearTimeout(a2hsTimer);
+  a2hsTimer = setTimeout(maybeA2hs, 180000);
+}
 $('a2hs-x').addEventListener('click', () => {
   store.set('a2hsHide', Date.now());
   $('a2hs').hidden = true;
@@ -1929,9 +1938,13 @@ async function buy(product, btn) {
       }
       await loadScript('https://code.jquery.com/jquery-1.12.4.min.js');
       await loadScript(`${cp.base}/js/cookiepayments-1.1.4.js`);
-      window.cookiepayments.init({ api_id: cp.apiId });
+      // 쿠키페이 스크립트는 cookiepayments를 const로 만들어 window에 붙지 않음 → 이름으로 직접 찾기
+      // eslint-disable-next-line no-undef
+      const ckp = typeof cookiepayments !== 'undefined' ? cookiepayments : window.cookiepayments;
+      if (!ckp) throw new Error('결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요');
+      ckp.init({ api_id: cp.apiId });
       saveReturn('pay');
-      window.cookiepayments.payrequest({
+      ckp.payrequest({
         ORDERNO: order.orderId,
         PRODUCTNAME: String(order.orderName).replace(/&/g, ' '), // & 가 있으면 오류
         AMOUNT: String(order.amount),
