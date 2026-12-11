@@ -346,6 +346,15 @@ textarea { resize: none; line-height: 1.5; }
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
 }
 .modal::backdrop { background: rgba(5, 8, 25, 0.5); }
+/* 팝업창은 어두운 화면에서도 늘 밝게 (글씨가 잘 읽히게) */
+.modal, dialog {
+  --ink: #3b2a20;
+  --muted: #7d6656;
+  --paper: #fffaf0;
+  --paper-2: #f6ecdc;
+  --line: #e2d1b9;
+  color-scheme: light;
+}
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
 .seg-btn {
   border: 2px solid var(--line);
@@ -908,7 +917,7 @@ html[lang="en"] #home-title { font-weight: 250; line-height: 1.35; }
 
 /* 귀가 보상 칸: 어두운 화면에서도 글씨가 보이게 */
 @media (prefers-color-scheme: dark) {
-  .home-reward { background: rgba(244, 181, 63, 0.08); border-color: rgba(232, 180, 138, 0.55); }
+  .home-reward:not(.modal .home-reward) { background: rgba(244, 181, 63, 0.08); border-color: rgba(232, 180, 138, 0.55); }
 }
 
 /* 매표소 실시간 표시 */
