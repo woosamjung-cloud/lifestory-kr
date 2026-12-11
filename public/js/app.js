@@ -1951,8 +1951,8 @@ async function buy(product, btn) {
           AMOUNT: String(order.amount),
           BUYERNAME: (state.profile.name || myWallet.nick || '손님').slice(0, 20),
           BUYEREMAIL: '',
-          // PAYMETHOD는 보내지 않음(선택 항목): 'CARD'로 보내면 키움페이가 「결제수단 정보가 없습니다」를 냄
-          // → 쿠키페이가 이 계정에 열린 결제수단(인증_일반: 카드·카카오페이·네이버페이) 고르는 화면을 띄움
+          // 연동 ID는 꼭 「인증_일반」 것 (비인증_정기 ID로 결제창을 열면 「결제수단(PAYMETHOD) 정보가 없습니다」)
+          PAYMETHOD: 'CARD',
           PRODUCTCODE: product,
           BUYERID: net.visitor.slice(0, 20),
           RETURNURL: `${location.origin}/api/shop/cookiepay/return`,
