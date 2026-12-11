@@ -38,7 +38,10 @@ export const cpHub = () => {
   return /^https:\/\/[\w.-]+(\/[\w\-./]*)?$/.test(u) ? u : '';
 };
 /** 화면에 알려 줄 값 (연동 ID는 결제창 스크립트에 원래 들어가는 공개 값, 연동키는 절대 보내지 않음) */
-export const cpPublic = () => (cpReady() ? (cpHub() ? { hub: cpHub() } : { apiId: cpId(), base: cpBase(), sandbox: cpSandbox() }) : null);
+// 과세 구분(키움페이 TAXFREECD): 가맹점(CPID)에 설정된 과세여부와 다르면 키움페이가 [9101] 상점 정보 오류를 냄
+// 00 과세 / 01 면세(비과세) / 02 복합과세. 석세스아카 인증_일반 가맹점 설정에 맞춤 (Render COOKIEPAY_TAXFREECD, 기본 01)
+const cpTaxFree = () => (['00', '01', '02'].includes(String(process.env.COOKIEPAY_TAXFREECD || '')) ? String(process.env.COOKIEPAY_TAXFREECD) : '01');
+export const cpPublic = () => (cpReady() ? (cpHub() ? { hub: cpHub() } : { apiId: cpId(), base: cpBase(), sandbox: cpSandbox(), taxfree: cpTaxFree() }) : null);
 export const cpApiId = () => cpId();
 
 async function call(path, body, headers = {}) {

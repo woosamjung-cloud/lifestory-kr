@@ -1957,6 +1957,7 @@ async function buy(product, btn) {
           BUYERID: net.visitor.slice(0, 20),
           RETURNURL: `${location.origin}/api/shop/cookiepay/return`,
           ETC1: 'blanket', // 같은 쿠키페이 계정을 쓰는 퍼스널멘토 결제와 구분
+          TAXFREECD: cp.taxfree || '01', // 가맹점 과세여부와 같아야 함 (다르면 키움페이 [9101])
         },
       }));
       saveReturn('pay');
