@@ -50,7 +50,7 @@ const TEXT = {
   '어디로 떠날까요?': 'Where shall we go?',
   '🗺 이불특급열차 노선도': '🗺 Blanket Express route map',
   '🏠 내 방 고르기': '🏠 Set my room',
-  '● 운행 중 · ○ 공사 중 · 역을 누르면 승차권을 골라요': '● In service · ○ Coming soon · Tap a station to pick a ticket',
+  '━ 운행 중 · ┅ 공사 중 · 역을 누르면 승차권을 골라요': '━ In service · ┅ Coming soon · Tap a station to pick a ticket',
   '🏠 내 방은 어디쯤이에요?': '🏠 Where is your room, roughly?',
   '시·도만 골라 주세요. 노선도에서 내 방부터 출발하고, 거리에 따라 기차·지하철·배로 가요. 고른 곳은 이 기기에만 저장돼요.': 'Just pick a region. Your route starts from your room and goes by train, subway or ferry depending on distance. Saved only on this device.',
   '고르지 않을래요': 'Skip',

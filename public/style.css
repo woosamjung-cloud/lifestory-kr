@@ -940,22 +940,29 @@ input:not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: 
 .route-title { font-family: var(--title); font-size: 18px; }
 .route-home { border: 1.5px solid #c8453e; color: #c8453e; background: #fffaf2; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 .route-map { width: 100%; }
-.rm-svg { display: block; width: 100%; height: auto; max-height: 380px; margin: 0 auto; font-family: "Noto Sans KR", sans-serif; }
-.rm-line { fill: none; stroke-linecap: round; }
-.rm-line.on { stroke-width: 5; }
-.rm-line.plan { stroke-width: 2.5; stroke-dasharray: 6 6; opacity: 0.5; }
-.rm-home { fill: #c8453e; stroke: #fff; stroke-width: 3; }
-.rm-home-t { font-size: 14px; font-weight: 700; fill: #c8453e; paint-order: stroke; stroke: #f6ecd9; stroke-width: 4px; }
+.rm-svg { display: block; width: 100%; height: auto; max-height: 380px; margin: 0 auto; font-family: "Noto Sans KR", sans-serif; overflow: visible; }
+.rm-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rm-line.on { stroke-width: 7; }
+.rm-line.on-casing { stroke: #fffaf0; stroke-width: 12; }
+.rm-line.plan { stroke-width: 3.5; stroke-dasharray: 2 7; opacity: 0.75; }
+.rm-line.plan.sea { stroke-dasharray: 9 6; }
+.rm-hub rect { fill: #fffaf0; stroke: #3b2a20; stroke-width: 2.5; }
+.rm-hub text { font-size: 12.5px; font-weight: 700; fill: #3b2a20; }
 .rm-stop { cursor: pointer; }
-.rm-stop text { font-size: 13px; fill: #8a6a52; paint-order: stroke; stroke: #f6ecd9; stroke-width: 3px; }
-.rm-stop.on text { font-size: 16px; font-weight: 700; fill: #3b2a20; }
-.rm-stop.on .rm-sub { font-size: 11.5px; font-weight: 400; fill: #8a6a52; }
-.rm-stop.on circle { stroke: #fff; stroke-width: 3; }
-.rm-stop.sel circle { stroke: #3b2a20; stroke-width: 3; }
+.rm-stop text { paint-order: stroke; stroke: #f6ecd9; stroke-width: 3.5px; stroke-linejoin: round; }
+.rm-stop.plan text { font-size: 12px; fill: #7a5c46; }
 .rm-stop.plan circle { fill: #fffaf0; stroke-width: 2.5; }
+.rm-stop.on .rm-term { fill: #fff; stroke-width: 4; }
+.rm-stop.on .rm-name { font-size: 17px; font-weight: 800; fill: #2b1d14; }
+.rm-stop.on .rm-kind { font-size: 11.5px; font-weight: 700; }
+.rm-stop.on .rm-sub { font-size: 11px; fill: #7a5c46; }
+.rm-stop.sel .rm-term { stroke-width: 5; }
+.rm-pulse { opacity: 0.35; transform-box: fill-box; transform-origin: center; animation: rmPulse 1.8s ease-out infinite; }
+@keyframes rmPulse { from { transform: scale(0.8); opacity: 0.45; } to { transform: scale(2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rm-pulse { animation: none; } }
+.rm-stop:hover .rm-term, .rm-stop.plan:hover circle { stroke-width: 5; }
 .rm-stop:focus-visible { outline: none; }
-.rm-stop:focus-visible circle { stroke: #ffcf5a; stroke-width: 4; }
-.rm-abroad { font-size: 13px; fill: #5f8fbf; }
+.rm-stop:focus-visible circle { stroke: #ffcf5a; stroke-width: 5; }
 .route-note { margin: 2px 4px 2px; font-size: 12px; color: #8a6a52; }
 .region-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
 .region-btn { border: 2px solid var(--line); background: var(--paper-2); color: var(--ink); border-radius: 12px; padding: 9px 4px; font: inherit; font-size: 14px; cursor: pointer; }

@@ -35,13 +35,6 @@ export const PLANNED = [
   { name: '성산일출봉', lat: 33.46, lon: 126.94, kind: 'sunrise', island: true },
 ];
 
-const CENTER = { lat: 36.55, lon: 127.75 }; // 내 방을 안 고르면 지도 가운데
-const BOX = { lon0: 125.7, lon1: 130.1, lat0: 33.0, lat1: 38.75 };
-const VW = 400;
-const VH = 470;
-const px = (lon) => 26 + ((lon - BOX.lon0) / (BOX.lon1 - BOX.lon0)) * (VW - 52);
-const py = (lat) => 18 + ((BOX.lat1 - lat) / (BOX.lat1 - BOX.lat0)) * (VH - 36);
-
 export function km(a, b) {
   const r = Math.PI / 180;
   const d = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
@@ -59,58 +52,114 @@ export function travelMode(home, dest) {
 export const MODE_ICON = { train: '🚆', subway: '🚇', ship: '⛴', plane: '✈' };
 export const MODE_NAME = { train: '이불특급열차', subway: '이불 지하철', ship: '이불 여객선', plane: '이불 비행기' };
 
-const COL = { sunrise: '#f08a5d', sunset: '#9b6bb3' };
+const COL = { sunrise: '#ef6c35', sunset: '#8a55b8', sea: '#2f86c9' };
+const KIND = { sunrise: '해돋이', sunset: '해넘이' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const f = (n) => n.toFixed(1);
+
+// 지하철 노선도처럼 0°·45°·90° 선만 쓰는 도식 지도 (실제 위치보다 읽기 쉬운 쪽을 택함)
+// 가운데 🏠 내 방에서 → 오른쪽 위 해돋이선(운행), 왼쪽 위 해넘이선(운행),
+// 아래로 공사 중 지선(오른쪽 해돋이·왼쪽 해넘이), 한가운데 아래로 섬 가는 바닷길
+const VW = 360;
+const VH = 224;
+const HUB = { x: 180, y: 100, w: 96 };
+function layout(side) {
+  // side: 1(동쪽·해돋이) / -1(서쪽·해넘이)
+  const ex = HUB.x + (side * HUB.w) / 2; // 내 방 상자 끝
+  const jx = ex + side * 18; // 갈림목
+  return {
+    // 운행 노선: 갈림목 → 45° 위로 → 가로로 끝역까지
+    on: (n) => {
+      const ux = jx + side * 30;
+      const endX = side > 0 ? VW - 40 : 40;
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push({ x: n === 1 ? endX : ux + ((endX - ux) * (i + 1)) / n, y: 62 });
+      return { d: `M${f(ex)},${HUB.y} H${f(jx)} L${f(ux)},62 H${f(endX)}`, pts };
+    },
+    // 공사 중 지선: 갈림목 → 45° 아래로 → 세로로
+    plan: (n) => {
+      const dx = jx + side * 28;
+      const pts = [];
+      for (let i = 0; i < n; i++) pts.push({ x: dx, y: 140 + i * 28 });
+      const last = pts.length ? pts[pts.length - 1].y : 140;
+      return { d: `M${f(jx)},${HUB.y} L${f(dx)},${HUB.y + 28} V${f(last)}`, pts };
+    },
+  };
+}
 
 /**
- * 노선도 그리기 (SVG). stations: [{key, name, lat, lon, kind}], planned: PLANNED, home: REGIONS 값 또는 null
+ * 노선도 그리기 (SVG). stations: [{key, name, lat, lon, kind, sub}], planned: PLANNED, home: REGIONS 값 또는 null
  * onPick(key) — 운행 중인 역을 눌렀을 때, onPlanned(name) — 공사 중인 역을 눌렀을 때
  */
 export function renderRouteMap(box, { stations, planned = PLANNED, home, selected, onPick, onPlanned, homeLabel }) {
-  const h = home && !home.abroad ? home : CENTER;
-  const hx = px(h.lon);
-  const hy = py(h.lat);
-  const curve = (x, y) => {
-    const mx = (hx + x) / 2 + (y - hy) * 0.1;
-    const my = (hy + y) / 2 - (x - hx) * 0.1;
-    return `M${hx.toFixed(1)},${hy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`;
-  };
+  const east = layout(1);
+  const west = layout(-1);
   let lines = '';
   let dots = '';
-  for (const p of planned) {
-    const x = px(p.lon);
-    const y = py(p.lat);
-    lines += `<path d="${curve(x, y)}" class="rm-line plan" stroke="${p.island ? '#5f8fbf' : COL[p.kind]}"/>`;
-    let right = x === hx ? x < VW * 0.62 : x > hx; // 글자는 내 방 반대쪽으로
-    if (right && x > VW * 0.72) right = false;
-    if (!right && x < 80) right = true;
-    dots += `<g class="rm-stop plan" data-plan="${esc(p.name)}" tabindex="0" role="button" aria-label="${esc(p.name)} 공사 중">` +
-      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" stroke="${p.island ? '#5f8fbf' : COL[p.kind]}"/>` +
-      `<text x="${(right ? x + 9 : x - 9).toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}">${esc(p.name)}</text></g>`;
+  let train = '';
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 공사 중 (먼저 그려서 운행 노선 아래에 깔림)
+  const pE = planned.filter((p) => !p.island && p.kind === 'sunrise').sort((a, b) => b.lat - a.lat);
+  const pW = planned.filter((p) => !p.island && p.kind !== 'sunrise').sort((a, b) => b.lat - a.lat);
+  const pS = planned.filter((p) => p.island);
+  for (const [list, side, kind] of [[pE, 1, 'sunrise'], [pW, -1, 'sunset']]) {
+    if (!list.length) continue;
+    const L = (side > 0 ? east : west).plan(list.length);
+    lines += `<path d="${L.d}" class="rm-line plan" stroke="${COL[kind]}"/>`;
+    list.forEach((p, i) => {
+      const { x, y } = L.pts[i];
+      const tx = x + side * 11;
+      dots += `<g class="rm-stop plan" data-plan="${esc(p.name)}" tabindex="0" role="button" aria-label="${esc(p.name)} 공사 중">` +
+        `<circle cx="${f(x)}" cy="${f(y)}" r="5" stroke="${COL[kind]}"/>` +
+        `<text x="${f(tx)}" y="${f(y + 4)}" text-anchor="${side > 0 ? 'start' : 'end'}">${esc(p.name)}</text></g>`;
+    });
   }
-  for (const s of stations) {
-    const x = px(s.lon);
-    const y = py(s.lat);
-    lines += `<path d="${curve(x, y)}" class="rm-line on" stroke="${COL[s.kind]}"/>`;
-    let right = Math.abs(x - hx) < 4 ? x < VW * 0.62 : x > hx; // 글자는 내 방 반대쪽으로 (겹치지 않게)
-    if (right && x > VW * 0.7) right = false; // 지도 끝에서 잘리지 않게
-    if (!right && x < 62) right = true;
-    const sel = s.key === selected;
-    dots += `<g class="rm-stop on${sel ? ' sel' : ''}" data-key="${esc(s.key)}" tabindex="0" role="button" aria-label="${esc(s.name)}">` +
-      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${sel ? 10 : 8}" fill="${COL[s.kind]}"/>` +
-      `<text x="${(right ? x + 13 : x - 13).toFixed(1)}" y="${(y + 5).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}">${esc(s.name)}</text>` +
-      (s.sub ? `<text class="rm-sub" x="${(right ? x + 13 : x - 13).toFixed(1)}" y="${(y + 20).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}">${esc(s.sub)}</text>` : '') +
-      '</g>';
+  if (pS.length) {
+    const y1 = 150 + (pS.length - 1) * 26;
+    lines += `<path d="M${HUB.x},${HUB.y + 13} V${f(y1)}" class="rm-line plan sea" stroke="${COL.sea}"/>`;
+    pS.forEach((p, i) => {
+      const y = 150 + i * 26;
+      dots += `<g class="rm-stop plan" data-plan="${esc(p.name)}" tabindex="0" role="button" aria-label="${esc(p.name)} 공사 중">` +
+        `<circle cx="${HUB.x}" cy="${f(y)}" r="5" stroke="${COL.sea}"/>` +
+        `<text x="${HUB.x}" y="${f(y + 19)}" text-anchor="middle">⛴ ${esc(p.name)}</text></g>`;
+    });
   }
-  const crowdedAbove = stations.some((s) => Math.abs(px(s.lon) - hx) < 70 && py(s.lat) < hy && hy - py(s.lat) < 30);
-  const homeTxt = `<text class="rm-home-t" x="${hx.toFixed(1)}" y="${(crowdedAbove ? hy + 26 : hy - 15).toFixed(1)}" text-anchor="middle">🏠 ${esc(homeLabel || '내 방')}</text>`;
+
+  // 운행 중
+  for (const [kind, side] of [['sunrise', 1], ['sunset', -1]]) {
+    const list = stations.filter((s) => (kind === 'sunrise' ? s.kind === 'sunrise' : s.kind !== 'sunrise'));
+    if (!list.length) continue;
+    const L = (side > 0 ? east : west).on(list.length);
+    const anySel = list.some((s) => s.key === selected);
+    lines += `<path d="${L.d}" class="rm-line on-casing"/><path id="rm-${kind}" d="${L.d}" class="rm-line on${anySel ? ' sel' : ''}" stroke="${COL[kind]}"/>`;
+    list.forEach((s, i) => {
+      const { x, y } = L.pts[i];
+      const sel = s.key === selected;
+      const lx = Math.min(VW - 34, Math.max(34, x));
+      dots += `<g class="rm-stop on${sel ? ' sel' : ''}" data-key="${esc(s.key)}" tabindex="0" role="button" aria-label="${esc(s.name)} ${KIND[s.kind] || ''}">` +
+        (sel ? `<circle class="rm-pulse" cx="${f(x)}" cy="${f(y)}" r="11" fill="${COL[kind]}"/>` : '') +
+        `<circle class="rm-term" cx="${f(x)}" cy="${f(y)}" r="${sel ? 9 : 8}" stroke="${COL[kind]}"/>` +
+        `<text class="rm-name" x="${f(lx)}" y="${f(y - 15)}" text-anchor="middle">${esc(s.name)}</text>` +
+        `<text class="rm-kind" x="${f(lx)}" y="${f(y + 24)}" text-anchor="middle" fill="${COL[kind]}">${s.kind === 'sunrise' ? '☀ ' : '🌙 '}${KIND[s.kind] || ''}</text>` +
+        (s.sub ? `<text class="rm-sub" x="${f(lx)}" y="${f(y + 38)}" text-anchor="middle">${esc(s.sub)}</text>` : '') +
+        '</g>';
+    });
+    // 고른 노선엔 작은 열차가 내 방에서 출발해 달려감
+    if (anySel && !still) {
+      train = `<g class="rm-train"><circle r="5.5" fill="#fff" stroke="${COL[kind]}" stroke-width="3"/>` +
+        `<animateMotion dur="3.2s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.8;1" calcMode="linear"><mpath href="#rm-${kind}"/></animateMotion></g>`;
+    }
+  }
+
+  // 🏠 내 방 (환승역처럼 둥근 상자)
+  const label = home && home.abroad ? '✈ 해외에서 출발' : `🏠 ${homeLabel || '내 방'}`;
+  const hubSvg = `<g class="rm-hub"><rect x="${HUB.x - HUB.w / 2}" y="${HUB.y - 13}" width="${HUB.w}" height="26" rx="13"/>` +
+    `<text x="${HUB.x}" y="${HUB.y + 5}" text-anchor="middle">${esc(label)}</text></g>`;
+
   box.innerHTML =
-    `<svg viewBox="0 0 ${VW} ${VH}" class="rm-svg" role="img" aria-label="이불특급열차 노선도">` +
-    `<g class="rm-lines">${lines}</g>` +
-    `<circle class="rm-home" cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="9"/>${homeTxt}` +
-    `<g class="rm-dots">${dots}</g>` +
-    (home && home.abroad ? `<text class="rm-abroad" x="${VW - 16}" y="${VH - 14}" text-anchor="end">✈ 해외에서 출발</text>` : '') +
-    '</svg>';
+    `<svg viewBox="0 0 ${VW} ${VH}" class="rm-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="이불특급열차 노선도">` +
+    `<g class="rm-lines">${lines}</g>${train}${hubSvg}<g class="rm-dots">${dots}</g></svg>`;
   box.querySelectorAll('.rm-stop.on').forEach((g) => {
     const go = () => onPick && onPick(g.dataset.key);
     g.addEventListener('click', go);
