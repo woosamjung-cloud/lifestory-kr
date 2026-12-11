@@ -1003,8 +1003,24 @@ async function cookiepayReturn(req, res) {
     return fail('결제 확인 중 오류가 났어요. 결제됐다면 잠시 뒤 자동으로 들어와요');
   }
 }
+// 퍼멘 서버가 인증_일반 통지를 받아 hd 주문을 이리로 넘겨 줌 (X-Relay-From/X-Relay-Key 헤더).
+// Render에 COOKIEPAY_RELAY_KEY가 있으면 퍼멘이 넘긴 통지는 키가 맞을 때만 받음. 어느 쪽이든 지급 전에 paycert로 다시 확인함
+function relayOk(req) {
+  if (!req.headers['x-relay-from']) return true; // 쿠키페이가 직접 보낸 통지
+  const want = String(process.env.COOKIEPAY_RELAY_KEY || '');
+  if (!want) return true;
+  const got = Buffer.from(String(req.headers['x-relay-key'] || ''));
+  const w = Buffer.from(want);
+  return got.length === w.length && crypto.timingSafeEqual(got, w);
+}
 async function cookiepayNoti(req, res) {
   const f = await readForm(req);
+  if (!relayOk(req)) {
+    console.error('[쿠키페이] 전달 키가 맞지 않는 통지 무시');
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('OK');
+    return;
+  }
   try {
     if (String(f.noti_type || '').toLowerCase() === 'cancel') shop.cookieCancelled(f.orderno || f.ORDERNO, f.tid || f.TID);
     else if (f.API_ID && String(f.API_ID) === cpApiId() && f.ORDERNO && f.TID) await shop.cookieConfirm(f.ORDERNO, String(f.TID));
