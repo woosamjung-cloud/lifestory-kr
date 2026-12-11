@@ -6,26 +6,52 @@
 <meta name="robots" content="noindex">
 <title>결제 · 이불 밖은 추우니까</title>
 <style>
-  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #fbf6ee; color: #3b2a20; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   * { box-sizing: border-box; }
-  main { width: min(92vw, 380px); text-align: center; padding: 28px 22px; background: #fffaf0; border: 2px solid #e7d8c3; border-radius: 22px; box-shadow: 0 12px 40px rgba(60, 30, 10, 0.12); }
-  h1 { font-size: 20px; margin: 0 0 6px; }
-  .what { font-size: 15px; margin: 12px 0 4px; }
-  .amt { font-size: 30px; font-weight: 800; margin: 0 0 18px; }
-  button { width: 100%; min-height: 54px; border: 0; border-radius: 16px; font: inherit; font-size: 18px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #f26b3a, #d9365a); cursor: pointer; }
-  button:disabled { opacity: 0.6; }
-  .msg { font-size: 13.5px; color: #7d6656; margin: 12px 0 0; line-height: 1.6; min-height: 1.6em; }
-  a { color: #b9574e; font-size: 14px; display: inline-block; margin-top: 14px; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px;
+    background: radial-gradient(120% 80% at 50% 0%, #2a3570 0%, #141a3c 55%, #0b1027 100%); color: #3b2a20;
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  .ticket { width: min(100%, 380px); background: #fffaf0; border-radius: 24px; overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+  .top { position: relative; padding: 22px 22px 26px; color: #fff8ee; text-align: center;
+    background: linear-gradient(180deg, #2b3a7a 0%, #6b4a8f 55%, #f08a5d 100%); }
+  .top::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 18px; background: radial-gradient(circle at 10px 0, transparent 9px, #fffaf0 10px) repeat-x; background-size: 20px 18px; }
+  .brand { font-size: 13px; letter-spacing: 0.12em; opacity: 0.85; }
+  .top h1 { margin: 6px 0 0; font-size: 22px; font-weight: 800; }
+  .moon { font-size: 34px; display: block; margin-bottom: 4px; }
+  .body { padding: 18px 22px 22px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1.5px dashed #e7d8c3; font-size: 14.5px; }
+  .row span:first-child { color: #7d6656; flex: none; }
+  .row b { text-align: right; font-weight: 700; word-break: keep-all; }
+  .total { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 18px; }
+  .total span:first-child { font-size: 15px; color: #7d6656; }
+  .total .amt { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; color: #2b1d14; }
+  button { width: 100%; min-height: 56px; border: 0; border-radius: 16px; font: inherit; font-size: 18px; font-weight: 800; color: #fff;
+    background: linear-gradient(135deg, #f26b3a, #d9365a); box-shadow: 0 6px 0 #a8283f; cursor: pointer; transition: transform 0.08s, box-shadow 0.08s; }
+  button:active { transform: translateY(4px); box-shadow: 0 2px 0 #a8283f; }
+  button:disabled { opacity: 0.65; }
+  .msg { font-size: 13.5px; color: #7d6656; margin: 14px 0 0; line-height: 1.6; text-align: center; min-height: 1.6em; }
+  .safe { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  .safe span { font-size: 12px; color: #6a5545; background: #f6ecdc; border-radius: 999px; padding: 3px 10px; }
+  .back { display: block; text-align: center; color: #b9574e; font-size: 14px; margin-top: 14px; }
+  .biz { font-size: 11px; color: #9a8574; text-align: center; line-height: 1.6; margin: 14px 0 0; }
 </style>
 </head>
 <body>
-<main>
-  <h1>💳 카드 결제</h1>
-  <p class="what" id="pay-what">주문을 불러오는 중…</p>
-  <p class="amt" id="pay-amt"></p>
-  <button type="button" id="pay-go" disabled>결제창 열기</button>
-  <p class="msg" id="pay-msg">결제가 끝날 때까지 이 창을 닫지 말아 주세요.</p>
-  <a href="/" id="pay-back">← 돌아가기 (결제 취소)</a>
+<main class="ticket">
+  <div class="top">
+    <span class="moon" aria-hidden="true">🚂</span>
+    <div class="brand">BLANKET EXPRESS</div>
+    <h1>이불특급열차 결제</h1>
+  </div>
+  <div class="body">
+    <div class="row"><span>상품</span><b id="pay-what">주문을 불러오는 중…</b></div>
+    <div class="row"><span>결제 수단</span><b>신용·체크카드</b></div>
+    <div class="total"><span>결제 금액</span><span class="amt" id="pay-amt"></span></div>
+    <button type="button" id="pay-go" disabled>결제창 열기</button>
+    <p class="msg" id="pay-msg">결제가 끝날 때까지 이 창을 닫지 말아 주세요.</p>
+    <div class="safe"><span>🔒 카드 정보는 결제사가 직접 처리</span><span>↩ 7일 이내 환불</span></div>
+    <a href="/" class="back" id="pay-back">← 돌아가기 (결제 취소)</a>
+    <p class="biz">주식회사 석세스아카 · 대표 정진만<br>사업자등록번호 102-87-02756<br>통신판매업 제2025-부천원미-0319호 · 070-7760-1208</p>
+  </div>
 </main>
 <div id="cookiepayform"></div>
 <script src="/js/pay.js"></script>

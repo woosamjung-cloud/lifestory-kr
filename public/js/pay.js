@@ -9,7 +9,7 @@
     return;
   }
   var P = req.params;
-  $('pay-what').textContent = P.PRODUCTNAME;
+  $('pay-what').textContent = String(P.PRODUCTNAME).replace(/^이불 밖은 추우니까\s*/, '');
   $('pay-amt').textContent = Number(P.AMOUNT).toLocaleString('ko-KR') + '원';
 
   function load(src) {
