@@ -66,6 +66,23 @@ async function token() {
   return tok.v;
 }
 
+/** 점검: 토큰을 받아 보고 결과만 알려 줌 (1분에 한 번만 실제로 물어봄) */
+let pingCache = null;
+export async function cpPing() {
+  if (!cpReady()) return { ok: false, why: 'off' };
+  if (pingCache && pingCache.at > Date.now() - 60000) return pingCache.r;
+  let r;
+  try {
+    tok = null;
+    await token();
+    r = { ok: true };
+  } catch (err) {
+    r = { ok: false, why: String((err && err.message) || 'error').slice(0, 60) };
+  }
+  pingCache = { at: Date.now(), r };
+  return r;
+}
+
 /** 결제 결과(ENC_DATA) 복호화 → decryptData 객체 */
 export async function cpDecrypt(encData) {
   const r = await call('/EdiAuth/cookiepay_edi_decrypt', { API_ID: cpId(), ENC_DATA: String(encData) }, { ApiKey: cpKey() });

@@ -1936,28 +1936,30 @@ async function buy(product, btn) {
         location.href = `${cp.hub}?svc=blanket&orderno=${encodeURIComponent(order.orderId)}`;
         return;
       }
-      await loadScript('https://code.jquery.com/jquery-1.12.4.min.js');
-      await loadScript(`${cp.base}/js/cookiepayments-1.1.4.js`);
-      // 쿠키페이 스크립트는 cookiepayments를 const로 만들어 window에 붙지 않음 → 이름으로 직접 찾기
-      // eslint-disable-next-line no-undef
-      const ckp = typeof cookiepayments !== 'undefined' ? cookiepayments : window.cookiepayments;
-      if (!ckp) throw new Error('결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요');
-      ckp.init({ api_id: cp.apiId });
+      // 결제 전용 페이지(/pay.html)에서 결제창을 엶: 쿠키페이 결제창은 인라인 스크립트를 써서
+      // 이 앱의 보안 정책(CSP) 안에서는 열리지 않음 → 그 페이지만 서버가 정책을 넓혀 둠
+      const back = `${location.origin}/?pay=fail&message=${encodeURIComponent('결제를 취소했어요')}`;
+      sessionStorage.setItem('cpReq', JSON.stringify({
+        apiId: cp.apiId,
+        base: cp.base,
+        params: {
+          ORDERNO: order.orderId,
+          PRODUCTNAME: String(order.orderName).replace(/&/g, ' '), // & 가 있으면 오류
+          AMOUNT: String(order.amount),
+          BUYERNAME: (state.profile.name || myWallet.nick || '손님').slice(0, 20),
+          BUYEREMAIL: order.buyerEmail || '',
+          PAYMETHOD: 'CARD',
+          PRODUCTCODE: product,
+          BUYERID: net.visitor.slice(0, 20),
+          RETURNURL: `${location.origin}/api/shop/cookiepay/return`,
+          HOMEURL: back,
+          CANCELURL: back,
+          FAILURL: back,
+          ETC1: 'blanket', // 같은 쿠키페이 계정을 쓰는 퍼스널멘토 결제와 구분
+        },
+      }));
       saveReturn('pay');
-      // 상점 창(showModal)은 화면 맨 위 층이라 쿠키페이 결제창이 그 아래에 깔려 안 보임 → 먼저 닫기
-      if ($('shopdlg').open) $('shopdlg').close();
-      toast('💳 결제창을 여는 중이에요…');
-      ckp.payrequest({
-        ORDERNO: order.orderId,
-        PRODUCTNAME: String(order.orderName).replace(/&/g, ' '), // & 가 있으면 오류
-        AMOUNT: String(order.amount),
-        BUYERNAME: (state.profile.name || '손님').slice(0, 20),
-        PAYMETHOD: 'CARD',
-        PRODUCTCODE: product,
-        BUYERID: net.visitor.slice(0, 20),
-        RETURNURL: `${location.origin}/api/shop/cookiepay/return`,
-        ETC1: 'blanket', // 같은 쿠키페이 계정을 쓰는 퍼스널멘토 결제와 구분
-      });
+      location.href = '/pay.html';
       return;
     }
     if (shopInfo.mode === 'live') {

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>결제 · 이불 밖은 추우니까</title>
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #fbf6ee; color: #3b2a20; font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  * { box-sizing: border-box; }
+  main { width: min(92vw, 380px); text-align: center; padding: 28px 22px; background: #fffaf0; border: 2px solid #e7d8c3; border-radius: 22px; box-shadow: 0 12px 40px rgba(60, 30, 10, 0.12); }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  .what { font-size: 15px; margin: 12px 0 4px; }
+  .amt { font-size: 30px; font-weight: 800; margin: 0 0 18px; }
+  button { width: 100%; min-height: 54px; border: 0; border-radius: 16px; font: inherit; font-size: 18px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #f26b3a, #d9365a); cursor: pointer; }
+  button:disabled { opacity: 0.6; }
+  .msg { font-size: 13.5px; color: #7d6656; margin: 12px 0 0; line-height: 1.6; min-height: 1.6em; }
+  a { color: #b9574e; font-size: 14px; display: inline-block; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>💳 카드 결제</h1>
+  <p class="what" id="pay-what">주문을 불러오는 중…</p>
+  <p class="amt" id="pay-amt"></p>
+  <button type="button" id="pay-go" disabled>결제창 열기</button>
+  <p class="msg" id="pay-msg">결제가 끝날 때까지 이 창을 닫지 말아 주세요.</p>
+  <a href="/" id="pay-back">← 돌아가기 (결제 취소)</a>
+</main>
+<div id="cookiepayform"></div>
+<script src="/js/pay.js"></script>
+</body>
+</html>

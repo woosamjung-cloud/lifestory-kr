@@ -15,7 +15,7 @@ import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
 import * as push from './push.js';
-import { cpDecrypt, cpApiId } from './cookiepay.js';
+import { cpDecrypt, cpApiId, cpPing } from './cookiepay.js';
 import { cloudRestore, cloudSync, webConfig, verifyFirebaseToken, cloudStatus } from './cloud.js';
 import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME, buddyMore, buddyLeft, initBuddy, saveBuddy, FREE_TOKENS, COIN_TOKENS, buddyUsage } from './buddy.js';
 
@@ -1026,6 +1026,10 @@ async function handleShop(req, res, url) {
     const info = shop.cookieOrderInfo(url.searchParams.get('no'));
     return json(res, info ? 200 : 404, info || { error: '없는 주문' });
   }
+  if (req.method === 'GET' && route === '/cookiepay/ping') {
+    // 점검용: 이 서버에서 쿠키페이에 닿는지·연동키가 맞는지 (토큰만 받아 봄, 키·토큰은 보여 주지 않음)
+    return json(res, 200, await cpPing());
+  }
   if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
   if (route === '/cookiepay/return') return cookiepayReturn(req, res);
   if (route === '/cookiepay/noti') return cookiepayNoti(req, res);
@@ -1075,12 +1079,28 @@ const CSP = [
   "form-action 'self' https://sandbox.cookiepayments.com https://www.cookiepayments.com",
   "object-src 'none'",
 ].join('; ');
+// 결제 전용 페이지(/pay.html): 쿠키페이가 돌려주는 결제창 HTML에 인라인 스크립트와 여러 PG 주소가 들어 있어
+// 이 페이지만 넓게 허용 (손님이 쓴 글 같은 남의 내용이 전혀 없는 페이지라 안전)
+const PAY_CSP = [
+  "default-src 'self' https:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
+  "style-src 'self' 'unsafe-inline' https:",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' https:",
+  "frame-src https:",
+  "child-src https:",
+  "form-action 'self' https:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "object-src 'none'",
+].join('; ');
 function securityHeaders(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), accelerometer=(self), gyroscope=(self)');
-  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('Content-Security-Policy', String(req.url || '').split('?')[0] === '/pay.html' ? PAY_CSP : CSP);
   if (String(req.headers['x-forwarded-proto'] || '').startsWith('https')) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 

@@ -370,7 +370,8 @@ export function createOrder(visitor, product, currency = 'KRW') {
   const orderId = 'hd' + Date.now().toString(36) + crypto.randomBytes(6).toString('hex');
   db.orders[orderId] = { visitor, product, amount, currency: usd ? 'USD' : 'KRW', status: 'ready', created: Date.now() };
   dirty = true;
-  return { orderId, amount, currency: usd ? 'USD' : 'KRW', orderName: `이불 밖은 추우니까 ${p.name}`, customerKey: 'c_' + visitor };
+  // buyerEmail: 결제창의 구매자 이메일 칸 (로그인한 본인 브라우저에만 돌려줌, 이메일 없는 카카오 로그인은 빈칸)
+  return { orderId, amount, currency: usd ? 'USD' : 'KRW', orderName: `이불 밖은 추우니까 ${p.name}`, customerKey: 'c_' + visitor, buyerEmail: String(a.email || '').includes('@') ? a.email : '' };
 }
 
 // ---------- 페이팔 (해외 결제) ----------
