@@ -69,6 +69,17 @@
       $('pay-msg').textContent = '결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.';
     });
   }
+  // 결제 수단: 카드 / 카카오페이 / 네이버페이 (석세스아카 인증_일반에 열린 것)
+  P.PAYMETHOD = 'CARD';
+  document.querySelectorAll('.m').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.m').forEach(function (o) {
+        o.classList.toggle('on', o === b);
+        o.setAttribute('aria-checked', String(o === b));
+      });
+      P.PAYMETHOD = b.dataset.m;
+    });
+  });
   $('pay-go').addEventListener('click', open);
   ready.then(function () { $('pay-go').disabled = false; }, function () {
     $('pay-go').disabled = false;

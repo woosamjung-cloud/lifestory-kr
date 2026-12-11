@@ -83,30 +83,6 @@ export async function cpPing() {
   return r;
 }
 
-/** 점검(임시): 서버에서 결제 준비(pay/ready)를 불러 쿠키페이가 주는 답의 모양·오류 문구만 봄. 결제는 일어나지 않음 */
-let readyCache = null;
-export async function cpReadyTest(method) {
-  if (!cpReady()) return { ok: false, why: 'off' };
-  const k = String(method || '');
-  if (readyCache && readyCache.k === k && readyCache.at > Date.now() - 60000) return readyCache.r;
-  let r;
-  try {
-    const body = { API_ID: cpId(), ORDERNO: 'hdtest' + Date.now().toString(36), PRODUCTNAME: '점검', AMOUNT: '100', BUYERNAME: '점검', BUYEREMAIL: '', RETURNURL: 'https://theblanketexpress.com/api/shop/cookiepay/return' };
-    if (k) body.PAYMETHOD = k;
-    const res = await fetch(cpBase() + '/pay/ready', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8', 'User-Agent': UA, ApiKey: cpKey() }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
-    const text = await res.text();
-    let j = null;
-    try { j = JSON.parse(text); } catch { /* html */ }
-    r = j
-      ? { status: res.status, keys: Object.keys(j), RTN_CD: j.RTN_CD ?? j.RESULTCODE ?? null, RTN_MSG: String(j.RTN_MSG ?? j.RESULTMSG ?? '').slice(0, 200), urlHost: (() => { const u = Object.values(j).find((v) => typeof v === 'string' && /^https?:\/\//.test(v)); try { return u ? new URL(u).host + new URL(u).pathname : null; } catch { return null; } })() }
-      : { status: res.status, html: text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300) };
-  } catch (err) {
-    r = { ok: false, why: String((err && err.message) || 'error').slice(0, 80) };
-  }
-  readyCache = { k, at: Date.now(), r };
-  return r;
-}
-
 /** 결제 결과(ENC_DATA) 복호화 → decryptData 객체 */
 export async function cpDecrypt(encData) {
   const r = await call('/EdiAuth/cookiepay_edi_decrypt', { API_ID: cpId(), ENC_DATA: String(encData) }, { ApiKey: cpKey() });

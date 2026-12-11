@@ -15,7 +15,7 @@ import { nextEventAt, dateKey, PLACES } from './public/js/sun.js';
 import { startWeather, weatherStatus } from './weather.js';
 import * as shop from './shop.js';
 import * as push from './push.js';
-import { cpDecrypt, cpApiId, cpPing, cpReadyTest } from './cookiepay.js';
+import { cpDecrypt, cpApiId, cpPing } from './cookiepay.js';
 import { cloudRestore, cloudSync, webConfig, verifyFirebaseToken, cloudStatus } from './cloud.js';
 import { buddyReply, buddyEnabled, buddyAI, BUDDY_NAME, buddyMore, buddyLeft, initBuddy, saveBuddy, FREE_TOKENS, COIN_TOKENS, buddyUsage } from './buddy.js';
 
@@ -1029,10 +1029,6 @@ async function handleShop(req, res, url) {
   if (req.method === 'GET' && route === '/cookiepay/ping') {
     // 점검용: 이 서버에서 쿠키페이에 닿는지·연동키가 맞는지 (토큰만 받아 봄, 키·토큰은 보여 주지 않음)
     return json(res, 200, await cpPing());
-  }
-  if (req.method === 'GET' && route === '/cookiepay/readytest') {
-    // 점검(임시): 결제창 오류 원인 찾기용. 결제는 일어나지 않고 쿠키페이 답의 코드·문구만 보여 줌
-    return json(res, 200, await cpReadyTest(url.searchParams.get('m') === 'card' ? 'CARD' : ''));
   }
   if (req.method !== 'POST') return json(res, 405, { error: 'POST만 가능해요' });
   if (route === '/cookiepay/return') return cookiepayReturn(req, res);
