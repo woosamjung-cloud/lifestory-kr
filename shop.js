@@ -28,6 +28,8 @@ export const PRODUCTS = {
   raincoat: { group: 'items', name: '노란 우비 (비·눈 오는 날)', price: 1500, usd: 1.99, grants: { items: ['raincoat'] }, icon: '☔', desc: '실제로 비나 눈이 오는 날, 나와 함께 온 강아지·고양이가 노란 우비를 입어요. 모자는 귀까지 폭, 빗방울은 톡톡 튕겨요. 다른 사람에게도 보여요.' },
   bgsound: { group: 'items', name: '잠들 때까지 소리 켜두기', price: 1000, usd: 1.49, grants: { items: ['bgsound'] }, icon: '🎧', desc: '다른 창으로 옮기거나 화면을 꺼도 파도·모닥불 소리와 음악이 계속 나와요. 잠자기 타이머(30분·1시간·2시간) 포함. 아이폰도 화면을 꺼도 들려요.' },
   package: { group: 'items', name: '모두 담은 꾸러미', price: 4900, usd: 3.99, grants: { items: ['candle', 'flash', 'fireworks', 'bigfire'], coins: 5 }, icon: '🎁', desc: '네 가지 아이템을 한 번에 + 소원 동전 5개 덤.' },
+  // 100원 확인 결제용 (상점 목록엔 안 보임, ?pay100 주소로만). 개당 100원이라 정가와 같아 누구에게도 손해 없음
+  coins1: { group: 'coins', hidden: true, name: '소원 동전 1개', price: 100, grants: { coins: 1 }, icon: '🪙', desc: '100원 확인 결제' },
   coins5: { group: 'coins', name: '소원 동전 5개', price: 500, grants: { coins: 5 }, icon: '🪙', desc: '가볍게 한두 번' },
   coins10: { group: 'coins', name: '소원 동전 11개', price: 1000, grants: { coins: 11 }, icon: '🪙', desc: '10개 + 덤 1개' },
   coins33: { group: 'coins', name: '소원 동전 35개', price: 3000, usd: 2.99, grants: { coins: 35 }, icon: '🪙', desc: '30개 + 덤 5개' },
@@ -777,7 +779,7 @@ export function shopPublicInfo() {
     mode: shopMode(),
     clientKey: shopMode() === 'live' && !cpReady() ? process.env.TOSS_CLIENT_KEY : null,
     cookiepay: shopMode() === 'live' ? cpPublic() : null, // 국내 카드 결제창 (있으면 토스 대신)
-    products: Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, { group: p.group, name: p.name, price: p.price, usd: p.usd || null, icon: p.icon, desc: p.desc, coins: p.grants.coins || 0, items: p.grants.items || [], list: p.group === 'coins' ? p.grants.coins * COIN_PRICE : 0, listUsd: p.group === 'coins' ? Math.round(p.grants.coins * COIN_PRICE_USD * 100) / 100 : 0 }])),
+    products: Object.fromEntries(Object.entries(PRODUCTS).map(([k, p]) => [k, { group: p.group, hidden: !!p.hidden, name: p.name, price: p.price, usd: p.usd || null, icon: p.icon, desc: p.desc, coins: p.grants.coins || 0, items: p.grants.items || [], list: p.group === 'coins' ? p.grants.coins * COIN_PRICE : 0, listUsd: p.group === 'coins' ? Math.round(p.grants.coins * COIN_PRICE_USD * 100) / 100 : 0 }])),
     paypal,
     wishes: WISHES,
     whispers: WHISPERS,

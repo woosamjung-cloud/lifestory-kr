@@ -1517,6 +1517,7 @@ async function loadShop() {
     setWallet(shopInfo.wallet);
     renderWishes();
     if (shopInfo.firebase && isEmailLinkUrl()) finishFirebaseEmail();
+    if (params.has('pay100') && shopInfo.mode !== 'off') openShop('100원 확인 결제: 맨 위 100원 버튼을 눌러 주세요', 'coins');
   } catch {
     // 서버 없음 (정적 호스팅): 상점 숨김
     $('open-shop').hidden = true;
@@ -1561,7 +1562,7 @@ function renderProducts() {
   $('shopdlg').classList.toggle('sub', shopView !== 'main');
   $('shop-title').textContent = shopView === 'coins' ? '소원 동전 충전' : shopView === 'items' ? '아이템' : '상점';
 
-  const coinKeys = Object.keys(P).filter((k) => P[k].group === 'coins' && sellable(P[k])).sort((a, b) => priceOf(P[a]) - priceOf(P[b]));
+  const coinKeys = Object.keys(P).filter((k) => P[k].group === 'coins' && sellable(P[k]) && (!P[k].hidden || params.has('pay100'))).sort((a, b) => priceOf(P[a]) - priceOf(P[b]));
   const off = (p) => (listOf(p) ? Math.max(0, Math.round((1 - priceOf(p) / listOf(p)) * 100)) : 0);
   if (shopView === 'main') {
     $('door-coins-n').textContent = myWallet.coins;
@@ -1573,7 +1574,7 @@ function renderProducts() {
   if (shopView === 'coins') {
     const box = $('coin-tiers');
     box.innerHTML = '';
-    const best = coinKeys.reduce((m, k) => (off(P[k]) > off(P[m]) ? k : m), coinKeys[0]);
+    const best = coinKeys.filter((k) => !P[k].hidden).reduce((m, k) => (off(P[k]) > off(P[m]) ? k : m), coinKeys.find((k) => !P[k].hidden));
     for (const k of coinKeys) {
       const p = P[k];
       const row = document.createElement('div');
