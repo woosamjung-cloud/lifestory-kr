@@ -1938,24 +1938,20 @@ async function buy(product, btn) {
       }
       // 결제 전용 페이지(/pay.html)에서 결제창을 엶: 쿠키페이 결제창은 인라인 스크립트를 써서
       // 이 앱의 보안 정책(CSP) 안에서는 열리지 않음 → 그 페이지만 서버가 정책을 넓혀 둠
-      // 주소에 & 가 들어가면 쿠키페이가 값을 잘못 나눠 읽음(결제수단 정보 없음 오류) → & 없는 주소만
-      const back = `${location.origin}/?pay=fail`;
       sessionStorage.setItem('cpReq', JSON.stringify({
         apiId: cp.apiId,
         base: cp.base,
         params: {
           ORDERNO: order.orderId,
-          PRODUCTNAME: String(order.orderName).replace(/&/g, ' '), // & 가 있으면 오류
+          // 항목은 퍼스널멘토(같은 쿠키페이 계정, 잘 되는 곳)와 똑같이 맞춤 (퍼멘 개발팀장 확인 12-12)
+          PRODUCTNAME: String(order.orderName).replace(/[&'"<>]/g, ' ').slice(0, 40), // 특수문자 빼고 40자 이내
           AMOUNT: String(order.amount),
           BUYERNAME: (state.profile.name || myWallet.nick || '손님').slice(0, 20),
-          BUYEREMAIL: order.buyerEmail || '',
+          BUYEREMAIL: '',
           PAYMETHOD: 'CARD',
           PRODUCTCODE: product,
           BUYERID: net.visitor.slice(0, 20),
           RETURNURL: `${location.origin}/api/shop/cookiepay/return`,
-          HOMEURL: back,
-          CANCELURL: back,
-          FAILURL: back,
           ETC1: 'blanket', // 같은 쿠키페이 계정을 쓰는 퍼스널멘토 결제와 구분
         },
       }));
