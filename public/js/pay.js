@@ -31,24 +31,46 @@
       return ckp;
     });
 
+  // 쿠키페이는 한 번 요청한 주문번호를 다시 받지 않음(E009) → 두 번째부터는 새 주문을 만들어 씀
+  function freshOrder() {
+    if (!req.used) return Promise.resolve();
+    return fetch('/api/shop/order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visitor: req.visitor, product: req.product, currency: 'KRW' }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (o) {
+        if (!o || !o.orderId) throw new Error((o && o.error) || 'order');
+        P.ORDERNO = o.orderId;
+        P.AMOUNT = String(o.amount);
+      });
+  }
+  function save() {
+    try { sessionStorage.setItem('cpReq', JSON.stringify(req)); } catch (e) { /* 무시 */ }
+  }
+  var hintTimer = 0;
   function open() {
     $('pay-go').disabled = true;
     $('pay-msg').textContent = '결제창을 여는 중이에요… 결제가 끝날 때까지 이 창을 닫지 말아 주세요.';
-    ready.then(function (ckp) {
+    clearTimeout(hintTimer);
+    Promise.all([ready, freshOrder()]).then(function (r) {
+      var ckp = r[0];
+      req.used = true; // 새로고침하거나 다시 누르면 새 주문번호로
+      save();
       ckp.payrequest(P);
-      // 몇 초 안에 결제창이 안 보이면 다시 누를 수 있게
-      setTimeout(function () {
+      hintTimer = setTimeout(function () {
         $('pay-go').disabled = false;
         $('pay-go').textContent = '결제창 다시 열기';
-        $('pay-msg').textContent = '결제창이 안 보이면 팝업 차단을 풀고 다시 눌러 주세요.';
-      }, 6000);
+        $('pay-msg').textContent = '결제창이 안 보이면 팝업 차단을 풀고 다시 눌러 주세요. 결제창이 떠 있다면 그 창에서 결제를 마쳐 주세요.';
+      }, 8000);
     }).catch(function () {
       $('pay-go').disabled = false;
       $('pay-msg').textContent = '결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.';
     });
   }
   $('pay-go').addEventListener('click', open);
-  ready.then(function () { $('pay-go').disabled = false; open(); }, function () {
+  ready.then(function () { $('pay-go').disabled = false; }, function () {
     $('pay-go').disabled = false;
     $('pay-msg').textContent = '결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.';
   });

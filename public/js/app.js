@@ -1941,6 +1941,9 @@ async function buy(product, btn) {
       sessionStorage.setItem('cpReq', JSON.stringify({
         apiId: cp.apiId,
         base: cp.base,
+        visitor: net.visitor, // 결제창을 다시 열 때 새 주문번호를 받으려고 (쿠키페이는 같은 주문번호를 두 번 받지 않음: E009)
+        product,
+        used: false,
         params: {
           ORDERNO: order.orderId,
           // 항목은 퍼스널멘토(같은 쿠키페이 계정, 잘 되는 곳)와 똑같이 맞춤 (퍼멘 개발팀장 확인 12-12)
