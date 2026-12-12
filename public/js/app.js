@@ -2082,14 +2082,20 @@ function loadScript(src) {
 // 서버(쿠키페이 결과 처리)가 보내는 실패 문구 (이것만 화면에 그대로 보여 줌)
 const PAY_FAIL = new Set(['결제를 취소했거나 실패했어요', '결제가 승인되지 않았어요', '결제가 확인되지 않았어요', '결제 정보가 올바르지 않아요', '주문을 찾을 수 없어요', '취소된 주문이에요', '결제를 취소했어요', '결제 확인 중 오류가 났어요. 결제됐다면 잠시 뒤 자동으로 들어와요', '결제 확인 중 오류가 났어요. 잠시 후 다시 들어와 주세요']);
 if (params.get('pay') === 'success' && params.get('cp')) {
-  // 쿠키페이: 서버가 이미 확인하고 지급함 → 지갑만 새로 받아 알려 줌
-  fetch(`api/shop?visitor=${encodeURIComponent(net.visitor)}`)
-    .then((r) => r.json())
-    .then((info) => {
+  // 쿠키페이: 서버가 이미 확인하고 지급함 → 지갑을 새로 받고, 내 구매 내역에 그 주문이 있을 때만 '구매 완료' (주소만 바꾼 가짜 링크엔 안 뜸)
+  const paidNo = params.get('orderId') || '';
+  try {
+    sessionStorage.removeItem('cpReq'); // 끝난 결제 정보는 지움
+  } catch {
+    /* 무시 */
+  }
+  Promise.all([fetch(`api/shop?visitor=${encodeURIComponent(net.visitor)}`).then((r) => r.json()), fetch(`api/shop/purchases?visitor=${encodeURIComponent(net.visitor)}`).then((r) => r.json())])
+    .then(([info, h]) => {
       if (info.wallet) setWallet(info.wallet);
-      whenBack(backFrom, () => toast('🎉 구매 완료! 고마워요'));
+      const got = (h.purchases || []).find((p) => p.no === paidNo && p.status === 'done');
+      whenBack(backFrom, () => toast(got ? `🎉 ${got.name} 구매 완료! 고마워요 · 내역은 상점 → 🧾 구매 내역` : '결제를 확인하고 있어요. 잠시 뒤 상점의 🧾 구매 내역에서 확인해 주세요'));
     })
-    .catch(() => toast('🎉 구매 완료! 고마워요'))
+    .catch(() => toast('결제를 확인하고 있어요. 잠시 뒤 상점의 🧾 구매 내역에서 확인해 주세요'))
     .finally(() => history.replaceState(null, '', location.pathname));
 } else if (params.get('pay') === 'success' && params.get('paymentKey')) {
   confirmPayment({ orderId: params.get('orderId'), paymentKey: params.get('paymentKey'), amount: Number(params.get('amount')) })

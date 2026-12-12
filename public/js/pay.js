@@ -9,11 +9,9 @@
     return;
   }
   var P = req.params;
-  // 확인용: /pay.html?tax=01 처럼 과세 구분(00 과세·01 면세·02 복합)을 바꿔 시험 (키움페이 [9101] 원인 찾기)
   // 휴대폰: 결제창을 새 창(팝업)으로 열면 휴대폰 브라우저가 막음 → 쿠키페이 휴대폰 결제창(PTYPE M, 같은 창에서 이동)
   if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) P.PTYPE = 'M';
-  var tax = new URLSearchParams(location.search).get('tax');
-  if (tax === '00' || tax === '01' || tax === '02') P.TAXFREECD = tax;
+  // 과세 구분(TAXFREECD)은 서버 설정(COOKIEPAY_TAXFREECD, 기본 00 과세)만 씀. 주소로 바꾸던 확인용 기능은 뺌
   $('pay-what').textContent = String(P.PRODUCTNAME).replace(/^이불 밖은 추우니까\s*/, '');
   $('pay-amt').textContent = Number(P.AMOUNT).toLocaleString('ko-KR') + '원';
 
@@ -46,7 +44,11 @@
     })
       .then(function (r) { return r.json(); })
       .then(function (o) {
-        if (!o || !o.orderId) throw new Error((o && o.error) || 'order');
+        if (!o || !o.orderId) {
+          var e = new Error('order');
+          e.shown = (o && o.error) || ''; // 서버가 알려 준 이유 (예: 로그인이 필요해요)
+          throw e;
+        }
         P.ORDERNO = o.orderId;
         P.AMOUNT = String(o.amount);
       });
@@ -69,9 +71,9 @@
         $('pay-go').textContent = '결제창 다시 열기';
         $('pay-msg').textContent = '결제창이 안 보이면 팝업 차단을 풀고 다시 눌러 주세요. 결제창이 떠 있다면 그 창에서 결제를 마쳐 주세요.';
       }, 8000);
-    }).catch(function () {
+    }).catch(function (e) {
       $('pay-go').disabled = false;
-      $('pay-msg').textContent = '결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+      $('pay-msg').textContent = e && e.shown ? e.shown + ' · 상점에서 다시 골라 주세요.' : '결제창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.';
     });
   }
   // 결제 수단: 카드 / 카카오페이 / 네이버페이 (석세스아카 인증_일반에 열린 것)
