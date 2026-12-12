@@ -2186,10 +2186,10 @@ $('show-code').addEventListener('click', async () => {
 $('restore-btn').addEventListener('click', async () => {
   const r = await fetch('api/shop/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('restore-input').value }) });
   const res = await r.json();
-  if (!r.ok) return toast(res.error || '복구 실패');
+  if (!r.ok) return toast(res.error || '복구 코드를 다시 확인해 주세요');
   net.adoptVisitor(res.visitor);
   setWallet(res.wallet);
-  toast('구매 내역을 불러왔어요');
+  toast('✅ 복구 코드로 동전·아이템을 불러왔어요');
 });
 
 scene.onBoom = () => ambience.boom();

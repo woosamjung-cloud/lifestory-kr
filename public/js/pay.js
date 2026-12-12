@@ -13,7 +13,9 @@
   if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) P.PTYPE = 'M';
   // 과세 구분(TAXFREECD)은 서버 설정(COOKIEPAY_TAXFREECD, 기본 00 과세)만 씀. 주소로 바꾸던 확인용 기능은 뺌
   $('pay-what').textContent = String(P.PRODUCTNAME).replace(/^이불 밖은 추우니까\s*/, '');
-  $('pay-amt').textContent = Number(P.AMOUNT).toLocaleString('ko-KR') + '원';
+  var amtText = Number(P.AMOUNT).toLocaleString('ko-KR') + '원';
+  $('pay-amt').textContent = amtText;
+  $('pay-go').textContent = amtText + ' 결제하기';
 
   function load(src) {
     return new Promise(function (ok, bad) {
@@ -69,7 +71,8 @@
       hintTimer = setTimeout(function () {
         $('pay-go').disabled = false;
         $('pay-go').textContent = '결제창 다시 열기';
-        $('pay-msg').textContent = '결제창이 안 보이면 팝업 차단을 풀고 다시 눌러 주세요. 결제창이 떠 있다면 그 창에서 결제를 마쳐 주세요.';
+        // 휴대폰: 결제창은 같은 창에서 열리므로 팝업 안내 대신 다시 누르기만 안내
+        $('pay-msg').textContent = P.PTYPE === 'M' ? '결제창이 안 열리면 한 번 더 눌러 주세요.' : '결제창이 안 보이면 팝업 차단을 풀고 다시 눌러 주세요. 결제창이 떠 있다면 그 창에서 결제를 마쳐 주세요.';
       }, 8000);
     }).catch(function (e) {
       $('pay-go').disabled = false;
