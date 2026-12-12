@@ -105,6 +105,21 @@ test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르�
     assert.equal(shop.purchases(w).length, 0);
     shop.loginVerify(shop.socialToken({ key: 'kakao:w', email: null, nick: '', visitor: v }), v);
     assert.ok(shop.purchases(w).some((x) => x.no === o2.orderId));
+    // 남이 보낸 로그인 링크를 내 기기에서 열어도 내 동전이 그 사람 계정으로 넘어가지 않음
+    const me = 'victimdev1234';
+    shop.loginVerify(shop.socialToken({ key: 'kakao:me', email: null, nick: '', visitor: me }), me);
+    const o6 = shop.createOrder(me, product);
+    paidAmount = o6.amount;
+    assert.ok((await shop.cookieConfirm(o6.orderId, `${o6.orderId}:T6`)).ok);
+    const mine = shop.wallet(me).coins;
+    const att = 'attackdev1234';
+    const r6 = shop.loginVerify(shop.socialToken({ key: 'kakao:att', email: null, nick: '', visitor: att }), me);
+    assert.equal(r6.visitor, att);
+    assert.equal(shop.wallet(att).coins, 0, '공격자 계정으로 내 동전이 가지 않음');
+    assert.equal(shop.wallet(me).coins, mine);
+    const r7 = shop.loginVerify(shop.socialToken({ key: 'kakao:me', email: null, nick: '', visitor: att }), me);
+    assert.equal(r7.visitor, me);
+    assert.equal(shop.wallet(me).coins, mine);
     // 실제 결제로 켜 둔 서버에서 설정이 빠지면 무료 테스트가 아니라 상점을 닫음
     delete process.env.FIREBASE_SERVICE_ACCOUNT;
     assert.equal(shop.shopMode(), 'off');

@@ -2,7 +2,8 @@
 (function () {
   var el = document.getElementById('cp-go');
   var to = (el && el.getAttribute('data-to')) || '/';
-  if (to.charAt(0) !== '/') to = '/';
+  // 이 사이트 안 주소만 ('//다른사이트'·'/\\다른사이트'는 밖으로 나가므로 막음)
+  if (to.charAt(0) !== '/' || to.charAt(1) === '/' || to.charAt(1) === '\\') to = '/';
   try {
     if (window.opener && !window.opener.closed && window.opener.location.origin === location.origin) {
       window.opener.location.href = to;

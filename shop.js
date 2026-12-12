@@ -695,14 +695,15 @@ export function loginVerify(token, visitor) {
   const t = db.tokens[String(token || '')];
   if (!t || t.exp < Date.now()) return { error: '링크가 만료됐어요. 다시 시도해 주세요' };
   delete db.tokens[token];
-  const here = validVisitor(visitor) ? visitor : t.visitor;
+  // 계정은 늘 로그인을 시작한 기기(t.visitor) 기준. 링크를 연 기기(visitor)는 그 계정으로 바뀌기만 함
   let u = db.users[t.email];
   if (!u) {
-    u = db.users[t.email] = { visitor: here, created: Date.now() };
-    account(here).email = t.realEmail || t.email;
+    u = db.users[t.email] = { visitor: t.visitor, created: Date.now() };
+    account(t.visitor).email = t.realEmail || t.email;
   } else {
-    mergeInto(u.visitor, here);
-    if (here !== t.visitor) mergeInto(u.visitor, t.visitor);
+    // 로그인을 시작한 기기만 계정에 합침. 다른 기기에서 링크를 열면 그 기기는 계정으로 바뀌기만 함
+    // (남이 보낸 로그인 링크를 열었을 때 내 동전이 그 사람 계정으로 넘어가는 것 막기)
+    mergeInto(u.visitor, t.visitor);
   }
   dirty = true;
   saveShop(true);

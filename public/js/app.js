@@ -1926,11 +1926,15 @@ const backFrom = params.get('login') || params.get('loginerr') || params.get('pa
 if (params.get('loginerr')) {
   const why = String(params.get('loginerr'));
   const hint = /state/.test(why) ? ' (시간이 지났거나 서버가 다시 켜졌어요)' : /KOE010|invalid_client/.test(why) ? ' (카카오 Client Secret 설정 필요)' : /access_denied/.test(why) ? ' (동의를 취소했어요)' : '';
-  toast(`로그인하지 못했어요. 다시 시도해 주세요${hint}${why.length > 1 ? ` · ${why.slice(0, 40)}` : ''}`);
+  const code = why.replace(/[^\w:-]/g, '').slice(0, 40); // 원인 코드만 (주소에 넣은 다른 글은 안 보임)
+  toast(`로그인하지 못했어요. 다시 시도해 주세요${hint}${code.length > 1 ? ` · ${code}` : ''}`);
   history.replaceState(null, '', location.pathname);
 }
 // 메일의 로그인 링크로 들어왔을 때
-if (params.get('login')) {
+// 이 브라우저에서 로그인을 시작하지 않았는데 로그인 링크로 들어오면 한 번 물어봄 (남이 보낸 링크로 남의 계정에 들어가 결제하는 것 막기)
+if (params.get('login') && !backFrom && !confirm('로그인 링크로 들어왔어요.\n직접 로그인을 요청한 게 맞나요?\n(모르는 사람이 보낸 링크라면 취소를 눌러 주세요)')) {
+  history.replaceState(null, '', location.pathname);
+} else if (params.get('login')) {
   finishLogin(params.get('login'))
     .then(() => {
       if (backFrom && backFrom.why === 'nick') return renderAcct(); // 3단계에서 로그인했으면 그 단계 그대로
@@ -2075,6 +2079,8 @@ function loadScript(src) {
 }
 
 // 결제창에서 돌아왔을 때
+// 서버(쿠키페이 결과 처리)가 보내는 실패 문구 (이것만 화면에 그대로 보여 줌)
+const PAY_FAIL = new Set(['결제를 취소했거나 실패했어요', '결제가 승인되지 않았어요', '결제가 확인되지 않았어요', '결제 정보가 올바르지 않아요', '주문을 찾을 수 없어요', '취소된 주문이에요', '결제를 취소했어요', '결제 확인 중 오류가 났어요. 결제됐다면 잠시 뒤 자동으로 들어와요', '결제 확인 중 오류가 났어요. 잠시 후 다시 들어와 주세요']);
 if (params.get('pay') === 'success' && params.get('cp')) {
   // 쿠키페이: 서버가 이미 확인하고 지급함 → 지갑만 새로 받아 알려 줌
   fetch(`api/shop?visitor=${encodeURIComponent(net.visitor)}`)
@@ -2090,7 +2096,9 @@ if (params.get('pay') === 'success' && params.get('cp')) {
     .catch((e) => toast(e.message))
     .finally(() => history.replaceState(null, '', location.pathname));
 } else if (params.get('pay') === 'fail') {
-  setTimeout(() => toast(params.get('message') || '결제를 취소했어요'), 500);
+  // 주소에 적힌 문구를 그대로 띄우지 않음 (남이 만든 링크로 가짜 안내·연락처를 보여 주는 것 막기): 서버가 보내는 정해진 문구만
+  const m = params.get('message') || '';
+  setTimeout(() => toast(PAY_FAIL.has(m) ? m : '결제가 완료되지 않았어요. 돈이 빠져나갔다면 잠시 뒤 자동으로 들어와요'), 500);
   history.replaceState(null, '', location.pathname);
 }
 
