@@ -10,6 +10,8 @@
   }
   var P = req.params;
   // 확인용: /pay.html?tax=01 처럼 과세 구분(00 과세·01 면세·02 복합)을 바꿔 시험 (키움페이 [9101] 원인 찾기)
+  // 휴대폰: 결제창을 새 창(팝업)으로 열면 휴대폰 브라우저가 막음 → 쿠키페이 휴대폰 결제창(PTYPE M, 같은 창에서 이동)
+  if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) P.PTYPE = 'M';
   var tax = new URLSearchParams(location.search).get('tax');
   if (tax === '00' || tax === '01' || tax === '02') P.TAXFREECD = tax;
   $('pay-what').textContent = String(P.PRODUCTNAME).replace(/^이불 밖은 추우니까\s*/, '');
