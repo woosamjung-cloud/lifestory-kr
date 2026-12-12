@@ -69,6 +69,22 @@ test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르�
     assert.equal(shop.cookieCancelled(o2.orderId, 'other').ok, false);
     assert.ok(shop.cookieCancelled(o2.orderId, `${o2.orderId}:T2`).ok);
     assert.equal(shop.wallet(v).coins, before);
+    // 구매 내역: 완료·취소만 (실패·대기 주문은 안 보임), 다른 사람 것은 안 보임
+    const list = shop.purchases(v);
+    assert.equal(list.length, 1);
+    assert.equal(list[0].no, o2.orderId);
+    assert.equal(list[0].status, 'cancelled');
+    assert.equal(list[0].amount, o2.amount);
+    assert.equal(list[0].via, 'kiwoom');
+    assert.ok(!JSON.stringify(list).includes('T2'), '결제사 승인번호(TID)는 화면에 안 보냄');
+    assert.deepEqual(shop.purchases('cookieother5678'), []);
+    assert.deepEqual(shop.purchases('../bad'), []);
+    // 이 기기(v)가 다른 계정(w)에 로그인해 합쳐지면, v에서 산 주문도 w 계정 내역에 보임
+    const w = 'cookieacct9876';
+    shop.loginVerify(shop.socialToken({ key: 'kakao:w', email: null, nick: '', visitor: w }), w);
+    assert.equal(shop.purchases(w).length, 0);
+    shop.loginVerify(shop.socialToken({ key: 'kakao:w', email: null, nick: '', visitor: v }), v);
+    assert.equal(shop.purchases(w)[0].no, o2.orderId);
   } finally {
     globalThis.fetch = realFetch;
     for (const k of ['SHOP_MODE', 'FIREBASE_SERVICE_ACCOUNT', 'COOKIEPAY_ENV', 'COOKIEPAY_SANDBOX_API_ID', 'COOKIEPAY_SANDBOX_SECRET', 'COOKIEPAY_NOTI_OK']) delete process.env[k];

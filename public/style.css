@@ -1171,3 +1171,25 @@ img.pf-face { object-fit: cover; }
 .menu-modal .btn.wide[hidden] { display: none; }
 .menu-modal #show-help { grid-column: 1 / -1; min-height: 44px; background: transparent; border: 1.5px dashed var(--line); box-shadow: none; font-weight: 600; }
 .menu-modal #menu-close { margin-top: -4px; }
+
+/* 구매 내역 · 영수증 (상점 안, 팝업이라 늘 밝은 색) */
+.shop-history-link { display: block; width: 100%; margin-top: 2px; padding: 11px 12px; border: 1px dashed var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.shop-history-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.history-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.history-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 11px 12px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+.history-row .h-ico { font-size: 24px; text-align: center; }
+.history-row .h-main { min-width: 0; display: grid; gap: 1px; }
+.history-row .h-main b { font-size: 15px; color: var(--ink); }
+.history-row small { font-size: 12px; color: var(--muted); }
+.history-row .h-no { font-size: 10.5px; opacity: 0.8; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.history-row .h-right { display: grid; justify-items: end; gap: 4px; }
+.history-row .h-right b { font-size: 15px; color: var(--ink); white-space: nowrap; }
+.history-row .h-status { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e5f4e8; color: #22663a; white-space: nowrap; }
+.history-row.cancelled { opacity: 0.7; }
+.history-row.cancelled .h-right b { text-decoration: line-through; }
+.history-row.cancelled .h-status { background: #f3e4e1; color: #8a3b2e; }
+.history-empty { padding: 22px 12px; text-align: center; color: var(--muted); font-size: 14px; background: var(--paper-2); border-radius: 14px; }
+.receipt-guide { padding: 12px 14px; border-radius: 14px; background: var(--paper-2); font-size: 13px; color: var(--ink); line-height: 1.55; }
+.receipt-guide ul { margin: 6px 0 6px; padding-left: 18px; }
+.receipt-guide li { margin: 3px 0; }
+.receipt-guide a { color: inherit; font-weight: 700; }

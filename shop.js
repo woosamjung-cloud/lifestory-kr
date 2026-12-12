@@ -527,6 +527,37 @@ export function cookieOrderInfo(orderNo) {
   return { orderNo: String(orderNo), amount: o.amount, productName: `이불특급열차 ${PRODUCTS[o.product]?.name || ''}`.trim(), productCode: o.product };
 }
 
+/** 구매 내역: 이 계정(+ 이 계정으로 합쳐진 다른 기기)의 결제 완료·취소 주문. 최근 것부터 최대 50개 */
+export function purchases(visitor) {
+  if (!validVisitor(visitor)) return [];
+  const mine = new Set([visitor]);
+  // 합치기는 여러 번 이어질 수 있음 (A→B→C): 끝까지 따라가 이 계정에 닿는 기기를 모두 모음
+  const leadsHere = (v) => {
+    for (let i = 0, cur = v; i < 10 && cur; i++) {
+      if (cur === visitor) return true;
+      cur = db.accounts[cur]?.mergedInto;
+    }
+    return false;
+  };
+  for (const [v, a] of Object.entries(db.accounts)) if (a && a.mergedInto && leadsHere(v)) mine.add(v);
+  return Object.entries(db.orders)
+    .filter(([, o]) => mine.has(o.visitor) && (o.status === 'done' || o.status === 'cancelled'))
+    .map(([id, o]) => ({
+      no: id,
+      name: PRODUCTS[o.product]?.name || o.product,
+      icon: PRODUCTS[o.product]?.icon || '🧾',
+      amount: o.amount,
+      currency: o.currency,
+      status: o.status,
+      paidAt: o.paidAt || o.created,
+      cancelledAt: o.cancelledAt || null,
+      test: !!o.test,
+      via: o.method === 'cookiepay' ? 'kiwoom' : o.currency === 'USD' ? 'paypal' : o.paymentKey ? 'toss' : null,
+    }))
+    .sort((a, b) => b.paidAt - a.paidAt)
+    .slice(0, 50);
+}
+
 export function cookieCancelled(orderNo, tid) {
   const o = db.orders[String(orderNo || '')];
   // 취소 통지는 결제 때 받은 TID까지 같아야만 반영 (가짜 취소 요청 막기)

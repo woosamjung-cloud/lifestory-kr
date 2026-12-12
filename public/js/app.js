@@ -1567,9 +1567,11 @@ function renderProducts() {
   $('shop-main').hidden = shopView !== 'main';
   $('shop-coins-view').hidden = shopView !== 'coins';
   $('shop-items-view').hidden = shopView !== 'items';
+  $('shop-history-view').hidden = shopView !== 'history';
   $('shop-back').hidden = shopView === 'main';
   $('shopdlg').classList.toggle('sub', shopView !== 'main');
-  $('shop-title').textContent = shopView === 'coins' ? '소원 동전 충전' : shopView === 'items' ? '아이템' : '상점';
+  $('shop-title').textContent = shopView === 'coins' ? '소원 동전 충전' : shopView === 'items' ? '아이템' : shopView === 'history' ? '구매 내역' : '상점';
+  if (shopView === 'history') loadHistory();
 
   const coinKeys = Object.keys(P).filter((k) => P[k].group === 'coins' && sellable(P[k]) && (!P[k].hidden || params.has('pay100'))).sort((a, b) => priceOf(P[a]) - priceOf(P[b]));
   const off = (p) => (listOf(p) ? Math.max(0, Math.round((1 - priceOf(p) / listOf(p)) * 100)) : 0);
@@ -1666,6 +1668,59 @@ function openShop(msg, view = 'main', pick = null) {
 
 $('door-coins').addEventListener('click', () => setShopView('coins'));
 $('door-items').addEventListener('click', () => setShopView('items'));
+$('door-history').addEventListener('click', () => setShopView('history'));
+
+// ---------- 구매 내역 (서버 주문 기록: 결제 완료·취소, 로그인 계정에 합쳐진 기기 포함) ----------
+const VIA = { kiwoom: '키움페이', paypal: 'PayPal', toss: '토스페이먼츠' };
+async function loadHistory() {
+  const box = $('history-list');
+  box.innerHTML = '<li class="history-empty">불러오는 중…</li>';
+  let list = [];
+  try {
+    const r = await fetch(`api/shop/purchases?visitor=${encodeURIComponent(net.visitor)}`);
+    list = (await r.json()).purchases || [];
+  } catch {
+    box.innerHTML = '<li class="history-empty">내역을 불러오지 못했어요. 잠시 후 다시 열어 주세요</li>';
+    return;
+  }
+  if (shopView !== 'history') return;
+  box.innerHTML = '';
+  if (!list.length) {
+    const li = document.createElement('li');
+    li.className = 'history-empty';
+    li.textContent = myWallet.email ? '아직 구매한 내역이 없어요' : '아직 구매한 내역이 없어요 · 다른 기기에서 샀다면 그 계정으로 로그인해 주세요';
+    box.append(li);
+    return;
+  }
+  const day = (t) => new Date(t).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  for (const p of list) {
+    const li = document.createElement('li');
+    li.className = 'history-row' + (p.status === 'cancelled' ? ' cancelled' : '');
+    const ico = document.createElement('span');
+    ico.className = 'h-ico';
+    ico.textContent = p.icon;
+    const main = document.createElement('div');
+    main.className = 'h-main';
+    const name = document.createElement('b');
+    name.textContent = p.name;
+    const meta = document.createElement('small');
+    meta.textContent = `${day(p.paidAt)}${VIA[p.via] ? ' · ' + VIA[p.via] : ''}`;
+    const no = document.createElement('small');
+    no.className = 'h-no';
+    no.textContent = `주문번호 ${p.no}`;
+    main.append(name, meta, no);
+    const right = document.createElement('div');
+    right.className = 'h-right';
+    const amt = document.createElement('b');
+    amt.textContent = p.currency === 'USD' ? `$${p.amount}` : won(p.amount);
+    const st = document.createElement('span');
+    st.className = 'h-status';
+    st.textContent = p.test ? '테스트' : p.status === 'cancelled' ? '취소됨' : '결제 완료';
+    right.append(amt, st);
+    li.append(ico, main, right);
+    box.append(li);
+  }
+}
 $('shop-back').addEventListener('click', () => setShopView('main'));
 
 // ---------- 이메일 간편 로그인 (결제할 때만 요청) ----------

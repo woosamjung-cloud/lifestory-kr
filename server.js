@@ -1037,6 +1037,9 @@ async function handleShop(req, res, url) {
     const visitor = url.searchParams.get('visitor');
     return json(res, 200, { ...shop.shopPublicInfo(), firebase: webConfig(), wallet: shop.wallet(visitor) });
   }
+  if (req.method === 'GET' && route === '/purchases') {
+    return json(res, 200, { purchases: shop.purchases(url.searchParams.get('visitor')) });
+  }
   if (req.method === 'GET' && route === '/cookiepay/order') {
     // 퍼멘 결제 허브용: 대기 중인 주문의 금액·상품명 (손님 정보 없음)
     const info = shop.cookieOrderInfo(url.searchParams.get('no'));
