@@ -78,13 +78,41 @@ test('쿠키페이: 결제검증 금액이 맞을 때만 한 번 지급, 다르�
     assert.equal(list[0].via, 'kiwoom');
     assert.ok(!JSON.stringify(list).includes('T2'), '결제사 승인번호(TID)는 화면에 안 보냄');
     assert.deepEqual(shop.purchases('cookieother5678'), []);
+    // 취소된 주문에 예전 결과·통지가 다시 와도 다시 지급 안 함
+    assert.ok((await shop.cookieConfirm(o2.orderId, `${o2.orderId}:T2`)).error);
+    assert.equal(shop.wallet(v).coins, before);
+    // 결과와 통지가 동시에 와도 한 번만 지급
+    const o4 = shop.createOrder(v, product);
+    paidAmount = o4.amount;
+    const c0 = shop.wallet(v).coins;
+    const [r1, r2] = await Promise.all([shop.cookieConfirm(o4.orderId, `${o4.orderId}:T4`), shop.cookieConfirm(o4.orderId, `${o4.orderId}:T4`)]);
+    assert.ok(r1.ok && r2.ok);
+    assert.equal(shop.wallet(v).coins, c0 + shop.PRODUCTS[product].grants.coins);
+    // 가짜 TID(다른 주문 것) 확인이 늦게 끝나도 이미 끝난 결제를 '실패'로 덮지 않음
+    assert.ok((await shop.cookieConfirm(o4.orderId, `${o3.orderId}:FAKE`)).ok, '이미 끝난 주문은 그대로 완료');
+    assert.equal(shop.purchases(v).find((x) => x.no === o4.orderId).status, 'done');
+    // 아이템을 산 뒤 취소하면 아이템도 회수
+    const o5 = shop.createOrder(v, 'candle');
+    paidAmount = o5.amount;
+    assert.ok((await shop.cookieConfirm(o5.orderId, `${o5.orderId}:T5`)).ok);
+    assert.ok(shop.wallet(v).items.candle);
+    assert.ok(shop.cookieCancelled(o5.orderId, `${o5.orderId}:T5`).ok);
+    assert.ok(!shop.wallet(v).items.candle, '취소하면 촛불 회수');
     assert.deepEqual(shop.purchases('../bad'), []);
     // 이 기기(v)가 다른 계정(w)에 로그인해 합쳐지면, v에서 산 주문도 w 계정 내역에 보임
     const w = 'cookieacct9876';
     shop.loginVerify(shop.socialToken({ key: 'kakao:w', email: null, nick: '', visitor: w }), w);
     assert.equal(shop.purchases(w).length, 0);
     shop.loginVerify(shop.socialToken({ key: 'kakao:w', email: null, nick: '', visitor: v }), v);
-    assert.equal(shop.purchases(w)[0].no, o2.orderId);
+    assert.ok(shop.purchases(w).some((x) => x.no === o2.orderId));
+    // 실제 결제로 켜 둔 서버에서 설정이 빠지면 무료 테스트가 아니라 상점을 닫음
+    delete process.env.FIREBASE_SERVICE_ACCOUNT;
+    assert.equal(shop.shopMode(), 'off');
+    process.env.FIREBASE_SERVICE_ACCOUNT = 'test-only';
+    delete process.env.COOKIEPAY_NOTI_OK;
+    assert.equal(shop.shopMode(), 'off');
+    process.env.COOKIEPAY_NOTI_OK = 'yes';
+    assert.equal(shop.shopMode(), 'live');
   } finally {
     globalThis.fetch = realFetch;
     for (const k of ['SHOP_MODE', 'FIREBASE_SERVICE_ACCOUNT', 'COOKIEPAY_ENV', 'COOKIEPAY_SANDBOX_API_ID', 'COOKIEPAY_SANDBOX_SECRET', 'COOKIEPAY_NOTI_OK']) delete process.env[k];

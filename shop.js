@@ -100,9 +100,10 @@ export const SAYINGS = [
 export function shopMode() {
   const m = (process.env.SHOP_MODE || 'test').toLowerCase();
   // 실제 결제는 결제 회사 키가 있을 때만: 쿠키페이(국내 카드) 또는 토스페이먼츠
-  if (m === 'live' && !cpReady() && !(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY)) return 'test';
-  // 안전장치: 파이어베이스(영구 보관) 없이 실제 결제를 받으면 서버가 다시 켜질 때 산 것이 사라지므로 테스트로만
-  if (m === 'live' && !process.env.FIREBASE_SERVICE_ACCOUNT) return 'test';
+  // 실제 결제로 켜 둔 서버에서 설정이 빠지면 '무료 테스트'로 바뀌지 않게 상점을 닫음 (공짜 동전 → AI 비용 새는 것 방지)
+  if (m === 'live' && !cpReady() && !(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY)) return 'off';
+  // 안전장치: 파이어베이스(영구 보관) 없이 실제 결제를 받으면 서버가 다시 켜질 때 산 것이 사라지므로 닫음
+  if (m === 'live' && !process.env.FIREBASE_SERVICE_ACCOUNT) return 'off';
   return ['off', 'test', 'live'].includes(m) ? m : 'test';
 }
 
@@ -138,7 +139,11 @@ export function initShop(dataDir) {
   setInterval(() => {
     const now = Date.now();
     for (const [k, v] of Object.entries(db.tokens)) if (v.exp < now) delete db.tokens[k];
-    for (const [k, o] of Object.entries(db.orders)) if (o.status === 'ready' && now - o.created > 86400000) delete db.orders[k];
+    // 결제가 안 된 주문만 정리 (완료·취소 주문은 전자상거래법 5년 보관이라 지우지 않음)
+    for (const [k, o] of Object.entries(db.orders)) {
+      if (o.status === 'ready' && now - o.created > 86400000) delete db.orders[k];
+      else if (o.status === 'failed' && now - o.created > 7 * 86400000) delete db.orders[k];
+    }
     for (const [k, t] of lastMail) if (now - t > 60000) lastMail.delete(k);
     dirty = true;
   }, 10 * 60 * 1000).unref();
@@ -362,9 +367,9 @@ export function createOrder(visitor, product, currency = 'KRW') {
   if (!p) return { error: '없는 상품이에요' };
   const usd = currency === 'USD';
   if (usd && !p.usd) return { error: '없는 상품이에요' };
+  // 실제 결제는 로그인(이메일)한 사람만: 구매 기록을 어느 기기에서든 찾을 수 있게 (로그인 전엔 빈 계정도 만들지 않음)
+  if (shopMode() === 'live' && !account(visitor, false)?.email) return { error: '로그인이 필요해요', needLogin: true };
   const a = account(visitor);
-  // 실제 결제는 로그인(이메일)한 사람만: 구매 기록을 어느 기기에서든 찾을 수 있게
-  if (shopMode() === 'live' && !a.email) return { error: '로그인이 필요해요', needLogin: true };
   const amount = usd ? p.usd : p.price;
   // 주문번호는 꼭 hd로 시작 (석세스아카 쿠키페이 계정을 함께 쓰는 퍼멘이 successaca_·PM…T·AIM-·AFF-·pb…_ 가 아니면 자기 기록에서 뺌)
   const orderId = 'hd' + Date.now().toString(36) + crypto.randomBytes(6).toString('hex');
@@ -435,9 +440,32 @@ export async function confirmOrder({ orderId, paymentKey, amount }) {
   const o = db.orders[orderId];
   if (!o) return { error: '주문을 찾을 수 없어요' };
   if (o.status === 'done') return { ok: true, already: true, wallet: wallet(o.visitor) };
+  if (o.status === 'cancelled') return { error: '취소된 주문이에요' };
   if (Number(amount) !== o.amount) return { error: '결제 금액이 주문과 달라요' };
   const mode = shopMode();
   if (mode === 'off') return { error: '상점이 닫혀 있어요' };
+  // 국내 결제가 쿠키페이일 때는 이 길(토스 승인)을 쓰지 않음: 토스 키 없이 승인 요청을 보내 주문을 '실패'로 바꾸는 것 막기
+  if (mode === 'live' && o.currency === 'KRW' && !process.env.TOSS_SECRET_KEY) return { error: '결제 정보가 올바르지 않아요' };
+  return once('pay:' + orderId, () => confirmOrderNow(o, orderId, paymentKey, mode));
+}
+// 확인 실패 표시: 기다리는 사이 다른 확인이 이미 끝냈거나 취소된 주문은 그대로 둠 (가짜 요청이 끝난 결제를 '실패'로 덮지 않게)
+function markFailed(o, why) {
+  if (o.status === 'done' || o.status === 'cancelled') return;
+  o.status = 'failed';
+  o.failure = why || null;
+  dirty = true;
+}
+// 같은 확인 요청이 동시에 두 번 오면 (새로고침·결과와 통지가 같이 옴) 한 번만 결제사에 묻고 결과를 같이 씀
+const inflight = new Map();
+function once(key, fn) {
+  if (inflight.has(key)) return inflight.get(key);
+  const p = Promise.resolve()
+    .then(fn)
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+async function confirmOrderNow(o, orderId, paymentKey, mode) {
   if (o.currency === 'USD' && mode === 'live') {
     // 해외: 페이팔 결제 확정 (금액·통화를 다시 확인)
     if (!o.paypalId) return { error: '결제 정보가 올바르지 않아요' };
@@ -448,8 +476,7 @@ export async function confirmOrder({ orderId, paymentKey, amount }) {
       return { error: '결제 확인 중 오류가 났어요. 잠시 후 다시 시도해 주세요' };
     }
     if (!r.ok) {
-      o.status = 'failed';
-      dirty = true;
+      markFailed(o, 'paypal');
       return { error: '결제가 승인되지 않았어요' };
     }
     o.captureId = r.captureId;
@@ -471,9 +498,7 @@ export async function confirmOrder({ orderId, paymentKey, amount }) {
       return { error: '결제 확인 중 오류가 났어요. 잠시 후 다시 시도해 주세요' };
     }
     if (!res.ok || body.status !== 'DONE') {
-      o.status = 'failed';
-      o.failure = body && body.code;
-      dirty = true;
+      markFailed(o, body && body.code);
       return { error: (body && body.message) || '결제가 승인되지 않았어요' };
     }
     o.paymentKey = paymentKey;
@@ -481,6 +506,8 @@ export async function confirmOrder({ orderId, paymentKey, amount }) {
   } else {
     o.test = true;
   }
+  if (o.status === 'done') return { ok: true, already: true, wallet: wallet(o.visitor) }; // 기다리는 사이 다른 확인이 먼저 끝낸 경우
+  if (o.status === 'cancelled') return { error: '취소된 주문이에요' };
   o.status = 'done';
   o.paidAt = Date.now();
   grant(o.visitor, o.product);
@@ -494,8 +521,14 @@ export async function cookieConfirm(orderNo, tid) {
   const o = db.orders[String(orderNo || '')];
   if (!o) return { error: '주문을 찾을 수 없어요' };
   if (o.status === 'done') return { ok: true, already: true, visitor: o.visitor };
+  // 취소된 주문에 예전 결제 결과·통지가 다시 와도 또 지급하지 않음
+  if (o.status === 'cancelled') return { error: '취소된 주문이에요' };
   if (o.currency !== 'KRW' || shopMode() !== 'live' || !cpReady()) return { error: '결제 정보가 올바르지 않아요' };
   if (typeof tid !== 'string' || !tid || tid.length > 60) return { error: '결제 정보가 올바르지 않아요' };
+  // 같은 주문·같은 TID만 묶음 (다른 TID의 가짜 요청이 진짜 결제 확인을 막지 못하게). 두 번 지급은 지급 직전 다시 확인해 막음
+  return once(`cp:${orderNo}:${tid}`, () => cookieConfirmNow(o, String(orderNo), tid));
+}
+async function cookieConfirmNow(o, orderNo, tid) {
   let v;
   try {
     v = await cpVerify(tid);
@@ -505,12 +538,11 @@ export async function cookieConfirm(orderNo, tid) {
   }
   if (!v.ok || v.orderNo !== String(orderNo) || v.amount !== o.amount) {
     console.error('[쿠키페이] 결제검증 불일치', v.code, v.orderNo === String(orderNo), v.amount, o.amount);
-    o.status = 'failed';
-    o.failure = `paycert:${v.code}`;
-    dirty = true;
+    markFailed(o, `paycert:${v.code}`);
     return { error: '결제가 확인되지 않았어요' };
   }
   if (o.status === 'done') return { ok: true, already: true, visitor: o.visitor }; // 확인하는 사이 통지가 먼저 처리한 경우
+  if (o.status === 'cancelled') return { error: '취소된 주문이에요' };
   o.status = 'done';
   o.paidAt = Date.now();
   o.tid = tid;
@@ -519,7 +551,6 @@ export async function cookieConfirm(orderNo, tid) {
   saveShop(true);
   return { ok: true, visitor: o.visitor };
 }
-// 쿠키페이 관리자 화면에서 취소하면 오는 취소 통지: 주문을 취소로 표시하고, 남아 있는 만큼 동전을 회수 (기록용)
 /** 퍼멘 결제 허브가 결제창을 열 때 물어보는 주문 정보 (금액·상품명은 이 서버 기록 그대로, 손님 정보는 주지 않음) */
 export function cookieOrderInfo(orderNo) {
   const o = db.orders[String(orderNo || '')];
@@ -558,15 +589,28 @@ export function purchases(visitor) {
     .slice(0, 50);
 }
 
+// 합쳐진 기기를 따라가 지금 동전·아이템을 가진 계정 (A→B→C면 C)
+function ownerOf(visitor) {
+  let v = visitor;
+  for (let i = 0; i < 10 && db.accounts[v]?.mergedInto; i++) v = db.accounts[v].mergedInto;
+  return v;
+}
+// 쿠키페이 관리자 화면에서 취소하면 오는 취소 통지: 주문을 취소로 표시하고, 그 주문으로 준 동전·아이템을 회수
 export function cookieCancelled(orderNo, tid) {
   const o = db.orders[String(orderNo || '')];
   // 취소 통지는 결제 때 받은 TID까지 같아야만 반영 (가짜 취소 요청 막기)
   if (!o || o.status !== 'done' || !o.tid || !tid || o.tid !== String(tid)) return { ok: false };
   o.status = 'cancelled';
   o.cancelledAt = Date.now();
-  const coins = PRODUCTS[o.product]?.grants?.coins || 0;
-  const a = account(o.visitor, false);
-  if (a && coins) a.coins = Math.max(0, a.coins - coins);
+  // 산 기기가 나중에 다른 계정으로 합쳐졌으면 동전·아이템은 그 계정에 있으므로 거기서 회수
+  const a = account(ownerOf(o.visitor), false);
+  const g = PRODUCTS[o.product]?.grants || {};
+  if (a && g.coins) a.coins = Math.max(0, a.coins - g.coins);
+  for (const k of (a && g.items) || []) {
+    const left = (a.items[k] || 0) - ITEM_DAYS * DAY;
+    if (left > Date.now()) a.items[k] = left;
+    else delete a.items[k];
+  }
   dirty = true;
   saveShop(true);
   return { ok: true };
