@@ -813,6 +813,7 @@ function handle(c, msg) {
       reportTalk(c);
       if (!talkBlocks.has(c.visitor)) talkBlocks.set(c.visitor, new Set());
       talkBlocks.get(c.visitor).add(other.visitor);
+      shop.block(c.visitor, other.visitor, true); // 프로필 신고와 같이 영구 차단 ("신고하면 자동으로 차단돼요")
       // 메모리용 임시 차단 명단은 오래된 것부터 정리 (영구 차단은 shop.block에 따로 저장됨)
       if (talkBlocks.size > 5000) talkBlocks.delete(talkBlocks.keys().next().value);
       shop.rate(other.visitor, false); // 신고는 별로예요 하나로 셈
