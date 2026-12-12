@@ -385,6 +385,8 @@ function markWitness(room, c) {
   if (!set) {
     set = new Set();
     witnessSets.set(ev.key, set);
+    // 지난 해돋이·해넘이 명단은 필요 없음: 최근 것만 남김 (서버가 오래 켜져 있어도 메모리가 쌓이지 않게, 숫자는 counts에 저장됨)
+    while (witnessSets.size > 40) witnessSets.delete(witnessSets.keys().next().value);
   }
   if (!set.has(c.visitor)) {
     set.add(c.visitor);
@@ -811,6 +813,8 @@ function handle(c, msg) {
       reportTalk(c);
       if (!talkBlocks.has(c.visitor)) talkBlocks.set(c.visitor, new Set());
       talkBlocks.get(c.visitor).add(other.visitor);
+      // 메모리용 임시 차단 명단은 오래된 것부터 정리 (영구 차단은 shop.block에 따로 저장됨)
+      if (talkBlocks.size > 5000) talkBlocks.delete(talkBlocks.keys().next().value);
       shop.rate(other.visitor, false); // 신고는 별로예요 하나로 셈
       rated.set(`${c.visitor}>${other.visitor}`, now);
       endTalk(c, 'report');
